@@ -11,3 +11,4 @@
 /ConsultorioDental.Api/appsettings.Development.json
 *.aab
 *.apk
+/ConsultorioDental.Api.Tests/.vs/

@@ -1,10 +1,23 @@
-﻿################################################################################
+################################################################################
 # Este archivo .gitignore ha sido creado automáticamente por Microsoft(R) Visual Studio.
 ################################################################################
 
-/ConsultorioDental.Api/bin/Debug/net8.0
-/ConsultorioDental.Api/.vs
-/ConsultorioDental.Api/obj
-/ConsultorioDental.Api/appsettings.Development.json
+# Carpetas de compilación (valen para todos los proyectos del repo:
+# API, MAUI y pruebas). Antes solo estaba ignorado
+# /ConsultorioDental.Api/bin/Debug/net8.0, así que un build en Release
+# del API sí se podía colar en un commit.
+bin/
+obj/
+
+# Carpeta de Visual Studio.
+.vs/
+
+# Paquetes de Android (el APK sin firmar tampoco se sube; el firmado
+# se distribuye por GitHub Releases, no por el repo).
 *.aab
 *.apk
+
+# La cadena de desarrollo local nunca se sube.
+# (Program.cs y los appsettings de Staging/Producción SÍ se suben:
+# por eso ya no aparecen ignorados aquí.)
+/ConsultorioDental.Api/appsettings.Development.json
