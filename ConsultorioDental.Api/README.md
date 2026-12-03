@@ -1,4 +1,4 @@
-# Consultorio Dental — API REST (ASP.NET Core 8)
+# Consultorio Dental — API REST (ASP.NET Core 11)
 
 API REST para el consultorio dental: pacientes, dentistas, tratamientos, citas, pagos con comprobante y reportes. La base de datos es SQL Server (script en `../DB/ConsultorioDental.sql`); Entity Framework Core solo la lee, no la crea.
 
@@ -6,7 +6,7 @@ API REST para el consultorio dental: pacientes, dentistas, tratamientos, citas, 
 
 ## Tecnologías
 
-- ASP.NET Core 8 Web API, Entity Framework Core, Swagger (en Development y Staging, en la raíz `/`).
+- ASP.NET Core 11 Web API, Entity Framework Core, Swagger (en Development y Staging, en la raíz `/`).
 - SQL Server. Sin migraciones: las tablas las crea `DB/ConsultorioDental.sql`.
 - JSON en camelCase por defecto; los DTOs están en `Data/Dtos.cs`.
 

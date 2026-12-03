@@ -157,3 +157,8 @@ app.UseCors();
 app.MapControllers();
 
 app.Run();
+
+// 2026-12-02 (pruebas): WebApplicationFactory necesita ver la clase
+// Program. Con top-level statements no existe como clase, así que se
+// declara parcial aquí; no cambia el arranque normal del API.
+public partial class Program { }
