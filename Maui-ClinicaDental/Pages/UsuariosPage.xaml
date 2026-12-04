@@ -78,7 +78,7 @@
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                 <Label Text="{Binding NombreUsuario}" FontSize="15" FontAttributes="Bold" TextColor="#1A2B3C" />
-                                <Label Text="{Binding Rol}" FontSize="13" TextColor="#5A6B7A" />
+                                <Label Text="{Binding RolDetalle}" FontSize="13" TextColor="#5A6B7A" />
                             </VerticalStackLayout>
                             <Label Grid.Column="2"
                                    Text="{Binding EstadoTexto}"

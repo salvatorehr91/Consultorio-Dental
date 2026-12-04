@@ -36,5 +36,8 @@
         DateTime? FechaNacimiento,
         string? Telefono,
         string? Email,
-        string? Direccion);
+        string? Direccion,
+        string? AlertasMedicas = null,
+        string? Enfermedades = null,
+        string? Medicamentos = null);
 }

@@ -33,7 +33,10 @@ namespace ConsultorioDental.Api.Controllers;
 [Route("[controller]")]
 public class AuthController : ControllerBase
 {
-    private static readonly string[] RolesValidos = { "Admin", "Recepcionista" };
+    // 2026-12-03 (dentista): el rol Dentista ve solo sus citas. El
+    // usuario dentista va ligado a un dentista (DentistaId); sin ese
+    // vínculo el rol no sirve, así que CrearUsuario lo exige.
+    private static readonly string[] RolesValidos = { "Admin", "Recepcionista", "Dentista" };
 
     private readonly ConsultorioDbContext _db;
     private readonly IConfiguration _config;
@@ -100,22 +103,38 @@ public class AuthController : ControllerBase
         if (nuevo.Password.Length < 8)
             return BadRequest("La contraseña debe tener al menos 8 caracteres.");
         if (!RolesValidos.Contains(nuevo.Rol))
-            return BadRequest("El rol debe ser 'Admin' o 'Recepcionista'.");
+            return BadRequest("El rol debe ser 'Admin', 'Recepcionista' o 'Dentista'.");
         if (await _db.Usuarios.AnyAsync(u => u.NombreUsuario == nuevo.NombreUsuario.Trim()))
             return Conflict("Ya existe un usuario con ese nombre.");
+
+        // 2026-12-03 (dentista): el usuario dentista va ligado a un
+        // dentista del catálogo. Sin vínculo no puede ver sus citas.
+        Dentista? dentista = null;
+        if (nuevo.Rol == "Dentista")
+        {
+            if (!nuevo.DentistaId.HasValue)
+                return BadRequest("El usuario Dentista debe ir ligado a un dentista.");
+            dentista = await _db.Dentistas.FindAsync(nuevo.DentistaId.Value);
+            if (dentista is null || !dentista.Activo)
+                return BadRequest($"No existe el dentista {nuevo.DentistaId}.");
+            if (await _db.Usuarios.AnyAsync(u => u.DentistaId == nuevo.DentistaId && u.Activo))
+                return Conflict("Ese dentista ya tiene un usuario.");
+        }
 
         var usuario = new Usuario
         {
             NombreUsuario = nuevo.NombreUsuario.Trim(),
             Rol = nuevo.Rol,
-            Activo = true
+            Activo = true,
+            DentistaId = nuevo.DentistaId
         };
         usuario.PasswordHash = _hasher.HashPassword(usuario, nuevo.Password);
         _db.Usuarios.Add(usuario);
         await _db.SaveChangesAsync();
         await _bitacora.RegistrarAsync("Crear", "Usuario", usuario.UsuarioId, $"{usuario.NombreUsuario} ({usuario.Rol})");
         return StatusCode(StatusCodes.Status201Created,
-            new UsuarioDto(usuario.UsuarioId, usuario.NombreUsuario, usuario.Rol, usuario.Activo));
+            new UsuarioDto(usuario.UsuarioId, usuario.NombreUsuario, usuario.Rol, usuario.Activo,
+                usuario.DentistaId, dentista is null ? null : $"{dentista.Nombre} {dentista.Apellido}"));
     }
 
     [HttpGet("usuarios")]
@@ -123,8 +142,10 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> ListarUsuarios()
     {
         var usuarios = await _db.Usuarios
+            .Include(u => u.Dentista)
             .OrderBy(u => u.NombreUsuario)
-            .Select(u => new UsuarioDto(u.UsuarioId, u.NombreUsuario, u.Rol, u.Activo))
+            .Select(u => new UsuarioDto(u.UsuarioId, u.NombreUsuario, u.Rol, u.Activo,
+                u.DentistaId, u.Dentista == null ? null : u.Dentista.Nombre + " " + u.Dentista.Apellido))
             .ToListAsync();
         return Ok(usuarios);
     }
@@ -148,7 +169,7 @@ public class AuthController : ControllerBase
         usuario.Activo = cambio.Activo;
         await _db.SaveChangesAsync();
         await _bitacora.RegistrarAsync(usuario.Activo ? "Reactivar" : "Desactivar", "Usuario", usuario.UsuarioId, usuario.NombreUsuario);
-        return Ok(new UsuarioDto(usuario.UsuarioId, usuario.NombreUsuario, usuario.Rol, usuario.Activo));
+        return Ok(new UsuarioDto(usuario.UsuarioId, usuario.NombreUsuario, usuario.Rol, usuario.Activo, usuario.DentistaId));
     }
 
     // PUT /auth/usuarios/{id}/password — el Admin le pone una
@@ -176,12 +197,17 @@ public class AuthController : ControllerBase
         var clave = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
         var credenciales = new SigningCredentials(clave, SecurityAlgorithms.HmacSha256);
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, usuario.UsuarioId.ToString()),
             new Claim(ClaimTypes.Name, usuario.NombreUsuario),
             new Claim(ClaimTypes.Role, usuario.Rol)
         };
+        // 2026-12-03 (dentista): el token lleva el dentista ligado,
+        // para que los controladores filtren sus citas sin consultar
+        // la base en cada llamada.
+        if (usuario.DentistaId.HasValue)
+            claims.Add(new Claim("DentistaId", usuario.DentistaId.Value.ToString()));
         var token = new JwtSecurityToken(
             issuer: _config["Jwt:Issuer"],
             audience: _config["Jwt:Audience"],

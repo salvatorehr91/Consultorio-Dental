@@ -65,7 +65,9 @@ public class CitasViewModel : INotifyPropertyChanged
     }
     public bool ListaVisible => !EstaCargando;
 
-    private DateTime _fechaFiltro = DateTime.Today;
+    // 2026-12-03 (hora): el filtro arranca en el "hoy" de México,
+    // no en el del dispositivo.
+    private DateTime _fechaFiltro = ZonaHoraria.HoyEnMexico();
     public DateTime FechaFiltro
     {
         get => _fechaFiltro;
@@ -207,7 +209,7 @@ public class CitasViewModel : INotifyPropertyChanged
         var pagina = Shell.Current;
         return pagina.DisplayAlertAsync(
             $"{cita.PacienteNombre} — {cita.FechaHora:dddd dd/MM HH:mm}",
-            $"{cita.Tratamiento} con {cita.DentistaNombre}\nDuración: {cita.DuracionMinutos} min\nEstado: {cita.Estado}",
+            $"{cita.Tratamiento} con {cita.DentistaNombre}\n{cita.DientesTexto}\nDuración: {cita.DuracionMinutos} min\nEstado: {cita.Estado}",
             "OK");
     }
 

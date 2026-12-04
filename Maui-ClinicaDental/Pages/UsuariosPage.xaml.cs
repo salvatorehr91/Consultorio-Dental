@@ -35,6 +35,10 @@ public class UsuarioItem
     public required string NombreUsuario { get; init; }
     public required string Rol { get; init; }
     public required bool Activo { get; init; }
+    // 2026-12-03 (dentista): el dentista ligado al usuario, si lo
+    // tiene. Se muestra bajo el rol ("Dentista — Ana Pérez").
+    public string? DentistaNombre { get; init; }
+    public string RolDetalle => string.IsNullOrWhiteSpace(DentistaNombre) ? Rol : $"{Rol} — {DentistaNombre}";
     public string Inicial => string.IsNullOrWhiteSpace(NombreUsuario)
         ? "?"
         : NombreUsuario[..1].ToUpperInvariant();
@@ -96,7 +100,8 @@ public class UsuariosViewModel : INotifyPropertyChanged
                 Id = u.UsuarioId,
                 NombreUsuario = u.NombreUsuario,
                 Rol = u.Rol,
-                Activo = u.Activo
+                Activo = u.Activo,
+                DentistaNombre = u.DentistaNombre
             });
         }
         OnPropertyChanged(nameof(TotalUsuariosTexto));

@@ -1,4 +1,6 @@
+using Maui_ClinicaDental.Models;
 using Maui_ClinicaDental.Service;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
@@ -22,7 +24,20 @@ public class NuevoUsuarioViewModel : INotifyPropertyChanged
     private readonly ApiService _api;
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public List<string> Roles { get; } = ["Admin", "Recepcionista"];
+    public List<string> Roles { get; } = ["Admin", "Recepcionista", "Dentista"];
+
+    // 2026-12-03 (dentista): el usuario Dentista va ligado a un
+    // dentista del catálogo; sin ese vínculo no ve sus citas.
+    public ObservableCollection<DentistaDto> Dentistas { get; } = [];
+
+    private DentistaDto? _dentistaSeleccionado;
+    public DentistaDto? DentistaSeleccionado
+    {
+        get => _dentistaSeleccionado;
+        set { _dentistaSeleccionado = value; OnPropertyChanged(); }
+    }
+
+    public bool MuestraDentista => Rol == "Dentista";
 
     private string _nombreUsuario = string.Empty;
     public string NombreUsuario
@@ -42,7 +57,7 @@ public class NuevoUsuarioViewModel : INotifyPropertyChanged
     public string Rol
     {
         get => _rol;
-        set { _rol = value; OnPropertyChanged(); }
+        set { _rol = value; OnPropertyChanged(); OnPropertyChanged(nameof(MuestraDentista)); }
     }
 
     private string _mensajeError = string.Empty;
@@ -70,6 +85,15 @@ public class NuevoUsuarioViewModel : INotifyPropertyChanged
         _api = api ?? new ApiService();
         GuardarCommand = new Command(async () => await GuardarAsync());
         CancelarCommand = new Command(async () => await Shell.Current.GoToAsync(".."));
+        _ = CargarDentistasAsync();
+    }
+
+    private async Task CargarDentistasAsync()
+    {
+        var dentistas = await _api.GetDentistasAsync();
+        if (dentistas is null) return;
+        foreach (var d in dentistas)
+            Dentistas.Add(d);
     }
 
     private async Task GuardarAsync()
@@ -89,13 +113,19 @@ public class NuevoUsuarioViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (Rol != "Admin" && Rol != "Recepcionista")
+        if (Rol != "Admin" && Rol != "Recepcionista" && Rol != "Dentista")
         {
-            MensajeError = "Elige un rol: Admin o Recepcionista.";
+            MensajeError = "Elige un rol: Admin, Recepcionista o Dentista.";
             return;
         }
 
-        var (ok, error) = await _api.CrearUsuarioAsync(NombreUsuario.Trim(), Password, Rol);
+        if (Rol == "Dentista" && DentistaSeleccionado is null)
+        {
+            MensajeError = "Elige a qué dentista va ligado este usuario.";
+            return;
+        }
+
+        var (ok, error) = await _api.CrearUsuarioAsync(NombreUsuario.Trim(), Password, Rol, DentistaSeleccionado?.DentistaId);
         if (!ok)
         {
             MensajeError = error ?? "El servidor no creó el usuario.";

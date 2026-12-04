@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- OdontogramaPage.xaml — Odontograma del paciente (.NET MAUI)
+     2026-12-03 (caras): cada diente se dibuja con su forma
+     (incisivo, canino, premolar, molar) y debajo su corona
+     dividida en 5 caras (círculo: centro Oclusal, arriba
+     Vestibular, abajo Lingual, lados Mesial/Distal), cada cara
+     con su color según su estado. Se toca un diente, se elige la
+     cara y su estado, y se guarda con PUT /odontograma/cara.
+     "Todo el diente" pone las 5 caras en el mismo estado.
+     Las cuadrículas usan BindableLayout sobre FlexLayout (no
+     CollectionView dentro de un ScrollView, que no mide su alto).
+     Los dibujos usan Microsoft.Maui.Controls.Shapes (Path y
+     Ellipse), sin paquetes nuevos. -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:shapes="clr-namespace:Microsoft.Maui.Controls.Shapes;assembly=Microsoft.Maui.Controls"
+             xmlns:pages="clr-namespace:Maui_ClinicaDental.Pages"
+             x:Class="Maui_ClinicaDental.Pages.OdontogramaPage"
+             x:DataType="pages:OdontogramaViewModel"
+             Title="Odontograma"
+             BackgroundColor="#F4F7F9">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20,16" Spacing="14">
+
+            <VerticalStackLayout Spacing="2">
+                <Label Text="Odontograma"
+                       FontSize="26"
+                       FontAttributes="Bold"
+                       TextColor="#0F3556" />
+                <Label Text="{Binding PacienteNombre}"
+                       FontSize="16"
+                       TextColor="#5A6B7A" />
+                <!-- 2026-12-04 (puntos dorado/plateado): dorado =
+                     diente atendido, plateado = pendiente. Lo dice
+                     el API por diente (EstadoTratamiento). -->
+                <Label Text="●  Dorado = atendido  ·  ●  Plateado = pendiente"
+                       FontSize="12"
+                       TextColor="#8A6D00" />
+            </VerticalStackLayout>
+
+            <!-- 2026-11-25 (loading): se ve mientras carga del API. -->
+            <ActivityIndicator IsRunning="{Binding EstaCargando}"
+                               IsVisible="{Binding EstaCargando}"
+                               Color="#0E7C7B" />
+
+            <Label Text="{Binding AvisoApi}"
+                   FontSize="13"
+                   TextColor="#B3261E"
+                   IsVisible="{Binding TieneAviso}" />
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Superior" FontSize="14" FontAttributes="Bold" TextColor="#0F3556" />
+                <FlexLayout BindableLayout.ItemsSource="{Binding DientesSuperiores}"
+                            Wrap="Wrap"
+                            JustifyContent="Start"
+                            AlignItems="Start">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="pages:DienteItem">
+                            <Border WidthRequest="44"
+                                    HeightRequest="110"
+                                    Margin="2"
+                                    BackgroundColor="{Binding ColorFondo}"
+                                    Stroke="{Binding ColorBorde}"
+                                    StrokeThickness="{Binding GrosorBorde}"
+                                    StrokeShape="RoundRectangle 8">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.SeleccionarDienteCommand}"
+                                                          CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Grid InputTransparent="True" RowDefinitions="Auto,Auto,Auto" VerticalOptions="Center">
+                                    <!-- Dibujo del diente (40x56, corona abajo,
+                                         raíces arriba; los inferiores se voltean). -->
+                                    <shapes:Path Data="{Binding GeometriaDiente}"
+                                                 Grid.Row="0"
+                                                 Fill="{Binding ColorDiente}"
+                                                 Stroke="#7A8A99"
+                                                 StrokeThickness="1"
+                                                 WidthRequest="36"
+                                                 HeightRequest="50"
+                                                 Aspect="Uniform"
+                                                 ScaleY="{Binding EscalaVertical}"
+                                                 HorizontalOptions="Center" />
+                                    <!-- Círculo de las 5 caras (40x40): centro
+                                         Oclusal, arriba Vestibular, abajo
+                                         Lingual, lados Mesial/Distal. -->
+                                    <Grid Grid.Row="1" WidthRequest="34" HeightRequest="34" HorizontalOptions="Center">
+                                        <shapes:Path Data="{Binding GeometriaCaraSuperior}"
+                                                     Fill="{Binding ColorCaraSuperior}"
+                                                     Stroke="#7A8A99"
+                                                     StrokeThickness="0.5"
+                                                     WidthRequest="34"
+                                                     HeightRequest="34"
+                                                     Aspect="Uniform" />
+                                        <shapes:Path Data="{Binding GeometriaCaraDerecha}"
+                                                     Fill="{Binding ColorCaraDerecha}"
+                                                     Stroke="#7A8A99"
+                                                     StrokeThickness="0.5"
+                                                     WidthRequest="34"
+                                                     HeightRequest="34"
+                                                     Aspect="Uniform" />
+                                        <shapes:Path Data="{Binding GeometriaCaraInferior}"
+                                                     Fill="{Binding ColorCaraInferior}"
+                                                     Stroke="#7A8A99"
+                                                     StrokeThickness="0.5"
+                                                     WidthRequest="34"
+                                                     HeightRequest="34"
+                                                     Aspect="Uniform" />
+                                        <shapes:Path Data="{Binding GeometriaCaraIzquierda}"
+                                                     Fill="{Binding ColorCaraIzquierda}"
+                                                     Stroke="#7A8A99"
+                                                     StrokeThickness="0.5"
+                                                     WidthRequest="34"
+                                                     HeightRequest="34"
+                                                     Aspect="Uniform" />
+                                        <shapes:Ellipse Fill="{Binding ColorCaraCentro}"
+                                                        Stroke="#7A8A99"
+                                                        StrokeThickness="0.5"
+                                                        WidthRequest="16"
+                                                        HeightRequest="16"
+                                                        HorizontalOptions="Center"
+                                                        VerticalOptions="Center" />
+                                    </Grid>
+                                    <Label Grid.Row="2" Text="{Binding NumeroDiente}"
+                                           FontSize="12"
+                                           FontAttributes="Bold"
+                                           TextColor="#1A2B3C"
+                                           HorizontalOptions="Center" />
+                                <!-- 2026-12-04 (dientes tratados):
+                                     punto dorado en la esquina si el
+                                     diente tiene tratamiento. -->
+                                <shapes:Ellipse Fill="{Binding ColorPunto}"
+                                                Stroke="#7A8A99"
+                                                StrokeThickness="0.5"
+                                                WidthRequest="12"
+                                                HeightRequest="12"
+                                                HorizontalOptions="End"
+                                                VerticalOptions="Start"
+                                                Margin="3"
+                                                Grid.RowSpan="3"
+                                                IsVisible="{Binding MostrarPunto}"
+                                                InputTransparent="True" />
+                            </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+                <Label Text="Sextante 1 (18-14) · Sextante 2 (13-23) · Sextante 3 (24-28)"
+                       FontSize="11"
+                       TextColor="#7A8A99" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Inferior" FontSize="14" FontAttributes="Bold" TextColor="#0F3556" />
+                <FlexLayout BindableLayout.ItemsSource="{Binding DientesInferiores}"
+                            Wrap="Wrap"
+                            JustifyContent="Start"
+                            AlignItems="Start">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="pages:DienteItem">
+                            <Border WidthRequest="44"
+                                    HeightRequest="110"
+                                    Margin="2"
+                                    BackgroundColor="{Binding ColorFondo}"
+                                    Stroke="{Binding ColorBorde}"
+                                    StrokeThickness="{Binding GrosorBorde}"
+                                    StrokeShape="RoundRectangle 8">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.SeleccionarDienteCommand}"
+                                                          CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Grid InputTransparent="True" RowDefinitions="Auto,Auto,Auto" VerticalOptions="Center">
+                                    <shapes:Path Data="{Binding GeometriaDiente}"
+                                                 Grid.Row="0"
+                                                 Fill="{Binding ColorDiente}"
+                                                 Stroke="#7A8A99"
+                                                 StrokeThickness="1"
+                                                 WidthRequest="36"
+                                                 HeightRequest="50"
+                                                 Aspect="Uniform"
+                                                 ScaleY="{Binding EscalaVertical}"
+                                                 HorizontalOptions="Center" />
+                                    <Grid Grid.Row="1" WidthRequest="34" HeightRequest="34" HorizontalOptions="Center">
+                                        <shapes:Path Data="{Binding GeometriaCaraSuperior}"
+                                                     Fill="{Binding ColorCaraSuperior}"
+                                                     Stroke="#7A8A99"
+                                                     StrokeThickness="0.5"
+                                                     WidthRequest="34"
+                                                     HeightRequest="34"
+                                                     Aspect="Uniform" />
+                                        <shapes:Path Data="{Binding GeometriaCaraDerecha}"
+                                                     Fill="{Binding ColorCaraDerecha}"
+                                                     Stroke="#7A8A99"
+                                                     StrokeThickness="0.5"
+                                                     WidthRequest="34"
+                                                     HeightRequest="34"
+                                                     Aspect="Uniform" />
+                                        <shapes:Path Data="{Binding GeometriaCaraInferior}"
+                                                     Fill="{Binding ColorCaraInferior}"
+                                                     Stroke="#7A8A99"
+                                                     StrokeThickness="0.5"
+                                                     WidthRequest="34"
+                                                     HeightRequest="34"
+                                                     Aspect="Uniform" />
+                                        <shapes:Path Data="{Binding GeometriaCaraIzquierda}"
+                                                     Fill="{Binding ColorCaraIzquierda}"
+                                                     Stroke="#7A8A99"
+                                                     StrokeThickness="0.5"
+                                                     WidthRequest="34"
+                                                     HeightRequest="34"
+                                                     Aspect="Uniform" />
+                                        <shapes:Ellipse Fill="{Binding ColorCaraCentro}"
+                                                        Stroke="#7A8A99"
+                                                        StrokeThickness="0.5"
+                                                        WidthRequest="16"
+                                                        HeightRequest="16"
+                                                        HorizontalOptions="Center"
+                                                        VerticalOptions="Center" />
+                                    </Grid>
+                                    <Label Grid.Row="2" Text="{Binding NumeroDiente}"
+                                           FontSize="12"
+                                           FontAttributes="Bold"
+                                           TextColor="#1A2B3C"
+                                           HorizontalOptions="Center" />
+                                <!-- 2026-12-04 (dientes tratados):
+                                     punto dorado en la esquina si el
+                                     diente tiene tratamiento. -->
+                                <shapes:Ellipse Fill="{Binding ColorPunto}"
+                                                Stroke="#7A8A99"
+                                                StrokeThickness="0.5"
+                                                WidthRequest="12"
+                                                HeightRequest="12"
+                                                HorizontalOptions="End"
+                                                VerticalOptions="Start"
+                                                Margin="3"
+                                                Grid.RowSpan="3"
+                                                IsVisible="{Binding MostrarPunto}"
+                                                InputTransparent="True" />
+                            </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+                <Label Text="Sextante 4 (38-34) · Sextante 5 (33-43) · Sextante 6 (44-48)"
+                       FontSize="11"
+                       TextColor="#7A8A99" />
+            </VerticalStackLayout>
+
+            <!-- 2026-12-03 (selección para cita): solo en modo selección. -->
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding EnModoSeleccion}">
+                <Label Text="{Binding TextoSeleccion}"
+                       FontSize="14"
+                       FontAttributes="Bold"
+                       TextColor="#0F3556" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Button Text="Confirmar selección"
+                            Command="{Binding ConfirmarSeleccionCommand}"
+                            BackgroundColor="#0E7C7B"
+                            TextColor="White"
+                            CornerRadius="10"
+                            HeightRequest="48" />
+                    <Button Grid.Column="1"
+                            Text="Limpiar"
+                            Command="{Binding LimpiarSeleccionCommand}"
+                            IsVisible="{Binding HaySeleccion}"
+                            BackgroundColor="White"
+                            TextColor="#B3261E"
+                            BorderColor="#D6DEE5"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            HeightRequest="48" />
+                </Grid>
+            </VerticalStackLayout>
+
+            <Label Text="Toca un diente y elige la cara para cambiar su estado."
+                   FontSize="12"
+                   TextColor="#7A8A99"
+                   IsVisible="{Binding EnModoEdicion}" />
+
+            <Label Text="Toca los dientes que recibirán tratamiento y confirma la selección."
+                   FontSize="12"
+                   TextColor="#7A8A99"
+                   IsVisible="{Binding EnModoSeleccion}" />
+
+            <!-- Detalle del diente seleccionado (solo en modo edición). -->
+            <Border Padding="14"
+                    BackgroundColor="White"
+                    Stroke="#D6DEE5"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 12"
+                    IsVisible="{Binding MuestraEditor}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding TituloDienteSeleccionado}"
+                           FontSize="16"
+                           FontAttributes="Bold"
+                           TextColor="#0F3556" />
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Cara" FontSize="13" FontAttributes="Bold" TextColor="#0F3556" />
+                        <FlexLayout BindableLayout.ItemsSource="{Binding CarasEditor}"
+                                    Wrap="Wrap"
+                                    JustifyContent="Start">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="pages:CaraEditorItem">
+                                    <Button Text="{Binding Texto}"
+                                            Command="{Binding ElegirCommand}"
+                                            BackgroundColor="{Binding ColorFondo}"
+                                            TextColor="{Binding ColorTexto}"
+                                            BorderColor="#D6DEE5"
+                                            BorderWidth="1"
+                                            CornerRadius="8"
+                                            FontSize="12"
+                                            HeightRequest="40"
+                                            Margin="3" />
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding TituloCaraSeleccionada}" FontSize="13" FontAttributes="Bold" TextColor="#0F3556" />
+                        <Picker ItemsSource="{Binding Estados}"
+                                SelectedItem="{Binding EstadoSeleccionado}"
+                                BackgroundColor="White"
+                                TextColor="Black" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Notas" FontSize="13" FontAttributes="Bold" TextColor="#0F3556" />
+                        <Editor Placeholder="Ej.: sensibilidad al frío"
+                                Text="{Binding Notas}"
+                                AutoSize="TextChanges"
+                                BackgroundColor="White"
+                                TextColor="Black" />
+                    </VerticalStackLayout>
+
+                    <Label Text="{Binding MensajeError}"
+                           FontSize="13"
+                           TextColor="#B3261E"
+                           IsVisible="{Binding TieneError}" />
+
+                    <Label Text="{Binding MensajeExito}"
+                           FontSize="13"
+                           TextColor="#0E7C7B"
+                           IsVisible="{Binding TieneExito}" />
+
+                    <Button Text="Guardar cara"
+                            Command="{Binding GuardarCommand}"
+                            IsEnabled="{Binding PuedeGuardar}"
+                            BackgroundColor="#0E7C7B"
+                            TextColor="White"
+                            CornerRadius="10"
+                            HeightRequest="48" />
+                    <Button Text="Todo el diente"
+                            Command="{Binding GuardarTodoElDienteCommand}"
+                            IsEnabled="{Binding PuedeGuardar}"
+                            BackgroundColor="White"
+                            TextColor="#0E7C7B"
+                            BorderColor="#0E7C7B"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            HeightRequest="48" />
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

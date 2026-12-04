@@ -31,12 +31,25 @@ public class PacientesController : ControllerBase
     }
 
     private static PacienteDto ToDto(Paciente p) => new(
-        p.PacienteId, p.Nombre, p.Apellido, p.FechaNacimiento, p.Telefono, p.Email, p.Direccion);
+        p.PacienteId, p.Nombre, p.Apellido, p.FechaNacimiento, p.Telefono, p.Email, p.Direccion,
+        p.AlertasMedicas, p.Enfermedades, p.Medicamentos);
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<PacienteDto>>> Get([FromQuery] string? buscar)
     {
         var query = _db.Pacientes.Where(p => p.Activo);
+
+        // 2026-12-03 (roles, corrección): el Dentista ve a sus
+        // pacientes (al menos una cita con él) Y a los pacientes
+        // sin citas todavía. Sin esto, un paciente recién dado de
+        // alta (por él o por la recepcionista) no le aparecía en
+        // Nueva cita y no podía crearle su primera cita. Un
+        // paciente sin citas no tiene tratamientos ni pagos que
+        // proteger; en cuanto tiene una cita con otro dentista,
+        // deja de verse.
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue)
+            query = query.Where(p => !p.Citas.Any() || p.Citas.Any(c => c.DentistaId == filtro.Value));
 
         if (!string.IsNullOrWhiteSpace(buscar))
         {
@@ -57,13 +70,108 @@ public class PacientesController : ControllerBase
 
     [HttpGet("count")]
     public async Task<ActionResult<int>> Count()
-        => Ok(await _db.Pacientes.CountAsync(p => p.Activo));
+    {
+        // 2026-12-03 (roles): el conteo de MainPage cuenta solo
+        // los pacientes del Dentista cuando lo es (sus pacientes
+        // más los que aún no tienen citas).
+        var query = _db.Pacientes.Where(p => p.Activo);
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue)
+            query = query.Where(p => !p.Citas.Any() || p.Citas.Any(c => c.DentistaId == filtro.Value));
+        return Ok(await query.CountAsync());
+    }
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<PacienteDto>> GetById(int id)
     {
         var paciente = await _db.Pacientes.FindAsync(id);
-        return paciente is null ? NotFound() : Ok(ToDto(paciente));
+        if (paciente is null)
+            return NotFound();
+
+        // 2026-12-03 (roles): el Dentista no ve pacientes que no
+        // son suyos, ni siquiera pidiendo el id directo. Pero sí
+        // ve a uno sin citas todavía (recién registrado).
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue
+            && await _db.Citas.AnyAsync(c => c.PacienteId == id)
+            && !await _db.Citas.AnyAsync(c => c.PacienteId == id && c.DentistaId == filtro.Value))
+            return NotFound();
+        return Ok(ToDto(paciente));
+    }
+
+    // GET /pacientes/{id}/ficha-clinica — la ficha del paciente en
+    // una sola llamada (2026-12-03): sus datos, su historia médica,
+    // los dientes del odontograma que no están Sanos y sus
+    // tratamientos realizados (cada cita con su tratamiento, su
+    // precio y lo pagado). Las consultas son proyecciones planas y
+    // el armado se hace en memoria, como en ReportesController
+    // (GroupBy no traduce en EF Core 8/11).
+    [HttpGet("{id:int}/ficha-clinica")]
+    public async Task<ActionResult<FichaClinicaDto>> GetFichaClinica(int id)
+    {
+        var paciente = await _db.Pacientes.FindAsync(id);
+        if (paciente is null)
+            return NotFound($"No existe el paciente {id}.");
+
+        // 2026-12-03 (roles): la ficha trae tratamientos y pagos;
+        // el Dentista no ve la de un paciente que no es suyo. Pero
+        // sí ve la de uno sin citas todavía (no tiene nada que
+        // proteger y es el que va a atender).
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue
+            && await _db.Citas.AnyAsync(c => c.PacienteId == id)
+            && !await _db.Citas.AnyAsync(c => c.PacienteId == id && c.DentistaId == filtro.Value))
+            return NotFound($"No existe el paciente {id}.");
+
+        var citas = await _db.Citas
+            .Where(c => c.PacienteId == id)
+            .Select(c => new
+            {
+                c.CitaId,
+                c.FechaHora,
+                DentistaNombre = c.Dentista.Nombre + " " + c.Dentista.Apellido,
+                Tratamiento = c.CitaTratamientos
+                    .Select(ct => ct.Tratamiento.Nombre).FirstOrDefault() ?? c.Motivo ?? string.Empty,
+                Precio = c.CitaTratamientos.Sum(ct => (decimal?)ct.Precio * ct.Cantidad) ?? 0m,
+                c.Estado,
+                Pagado = c.Pagos.Where(p => p.Estado == "Pagado").Sum(p => (decimal?)p.Monto) ?? 0m,
+                Dientes = c.CitaDientes.Select(cd => cd.NumeroDiente).ToList()
+            })
+            .OrderByDescending(c => c.FechaHora)
+            .ToListAsync();
+
+        var tratamientos = citas.Select(c => new TratamientoRealizadoDto(
+            c.CitaId, c.FechaHora, c.DentistaNombre.Trim(), c.Tratamiento, c.Precio, c.Estado, c.Pagado, c.Dientes))
+            .ToList();
+
+        // 2026-12-03 (caras): la ficha muestra cada cara no Sana
+        // del diente, así que el DTO trae sus 5 caras.
+        var dientesConEstado = await _db.Odontograma
+            .Where(o => o.PacienteId == id && o.Estado != "Sano")
+            .OrderBy(o => o.NumeroDiente)
+            .Select(o => new OdontogramaDto(o.OdontogramaId, o.PacienteId, o.NumeroDiente, o.Estado, o.Notas, o.FechaActualizacion,
+                o.Caras.Select(c => new CaraDto(c.Cara, c.Estado)).ToList()))
+            .ToListAsync();
+
+        var total = tratamientos.Sum(t => t.Precio);
+        var totalPagado = tratamientos.Sum(t => t.Pagado);
+        var totalPendiente = Math.Max(0m, total - totalPagado);
+
+        return Ok(new FichaClinicaDto(
+            paciente.PacienteId,
+            $"{paciente.Nombre} {paciente.Apellido}".Trim(),
+            paciente.FechaNacimiento,
+            paciente.Telefono,
+            paciente.Email,
+            paciente.Direccion,
+            paciente.AlertasMedicas,
+            paciente.Enfermedades,
+            paciente.Medicamentos,
+            dientesConEstado,
+            tratamientos,
+            total,
+            totalPagado,
+            totalPendiente));
     }
 
     [HttpPost]
@@ -80,6 +188,9 @@ public class PacientesController : ControllerBase
             Telefono = dto.Telefono,
             Email = dto.Email,
             Direccion = dto.Direccion,
+            AlertasMedicas = dto.AlertasMedicas,
+            Enfermedades = dto.Enfermedades,
+            Medicamentos = dto.Medicamentos,
         };
 
         _db.Pacientes.Add(paciente);
@@ -105,6 +216,9 @@ public class PacientesController : ControllerBase
         paciente.Telefono = dto.Telefono;
         paciente.Email = dto.Email;
         paciente.Direccion = dto.Direccion;
+        paciente.AlertasMedicas = dto.AlertasMedicas;
+        paciente.Enfermedades = dto.Enfermedades;
+        paciente.Medicamentos = dto.Medicamentos;
 
         await _db.SaveChangesAsync();
         await _bitacora.RegistrarAsync("Editar", "Paciente", paciente.PacienteId, $"{paciente.Nombre} {paciente.Apellido}".Trim());
