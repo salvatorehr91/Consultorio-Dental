@@ -82,6 +82,28 @@ public class NuevoPacienteViewModel : INotifyPropertyChanged
         set { _direccion = value; OnPropertyChanged(); }
     }
 
+    // 2026-12-03 (ficha clínica): historia médica del paciente.
+    private string? _alertasMedicas;
+    public string? AlertasMedicas
+    {
+        get => _alertasMedicas;
+        set { _alertasMedicas = value; OnPropertyChanged(); }
+    }
+
+    private string? _enfermedades;
+    public string? Enfermedades
+    {
+        get => _enfermedades;
+        set { _enfermedades = value; OnPropertyChanged(); }
+    }
+
+    private string? _medicamentos;
+    public string? Medicamentos
+    {
+        get => _medicamentos;
+        set { _medicamentos = value; OnPropertyChanged(); }
+    }
+
     private DateTime _fechaNacimiento = new DateTime(1990, 1, 1);
     public DateTime FechaNacimiento
     {
@@ -136,6 +158,9 @@ public class NuevoPacienteViewModel : INotifyPropertyChanged
         Telefono = paciente.Telefono;
         Email = paciente.Email;
         Direccion = paciente.Direccion;
+        AlertasMedicas = paciente.AlertasMedicas;
+        Enfermedades = paciente.Enfermedades;
+        Medicamentos = paciente.Medicamentos;
         OnPropertyChanged(nameof(EnEdicion));
     }
 
@@ -178,7 +203,10 @@ public class NuevoPacienteViewModel : INotifyPropertyChanged
             FechaNacimiento,
             string.IsNullOrWhiteSpace(Telefono) ? null : Telefono.Trim(),
             string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
-            string.IsNullOrWhiteSpace(Direccion) ? null : Direccion.Trim());
+            string.IsNullOrWhiteSpace(Direccion) ? null : Direccion.Trim(),
+            string.IsNullOrWhiteSpace(AlertasMedicas) ? null : AlertasMedicas.Trim(),
+            string.IsNullOrWhiteSpace(Enfermedades) ? null : Enfermedades.Trim(),
+            string.IsNullOrWhiteSpace(Medicamentos) ? null : Medicamentos.Trim());
 
         if (PacienteIdEditar.HasValue)
         {
@@ -186,7 +214,8 @@ public class NuevoPacienteViewModel : INotifyPropertyChanged
                 PacienteIdEditar.Value,
                 new ActualizarPacienteRequest(
                     paciente.Nombre, paciente.Apellido, paciente.FechaNacimiento,
-                    paciente.Telefono, paciente.Email, paciente.Direccion));
+                    paciente.Telefono, paciente.Email, paciente.Direccion,
+                    paciente.AlertasMedicas, paciente.Enfermedades, paciente.Medicamentos));
             if (!ok)
             {
                 MensajeError = error ?? "El servidor no actualizó el paciente.";

@@ -15,6 +15,11 @@
                            FontSize="26"
                            FontAttributes="Bold"
                            TextColor="#0F3556" />
+                    <!-- 2026-12-03: nombre de quien inició sesión. -->
+                    <Label Text="{Binding NombreUsuario, StringFormat='Hola, {0}'}"
+                           FontSize="14"
+                           TextColor="#5A6B7A"
+                           IsVisible="{Binding TieneNombreUsuario}" />
                     <Label Text="{Binding FechaHoy, StringFormat='Hoy, {0:dddd dd MMMM yyyy}'}"
                            FontSize="14"
                            TextColor="#5A6B7A" />
@@ -122,10 +127,12 @@
                         HeightRequest="48" />
             </Grid>
 
-            <!-- Catálogos — 2026-11-19: administrar dentistas y tratamientos; reportes -->
+            <!-- Catálogos — 2026-11-19: administrar dentistas y tratamientos; reportes
+                 2026-12-03 (roles): estos tres botones se ocultan para el Dentista. -->
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                 <Button Text="Dentistas"
                         Command="{Binding VerDentistasCommand}"
+                        IsVisible="{Binding MuestraDentistas}"
                         BackgroundColor="White"
                         TextColor="#0F3556"
                         BorderColor="#D6DEE5"
@@ -135,6 +142,7 @@
                 <Button Grid.Column="1"
                         Text="Tratamientos"
                         Command="{Binding VerTratamientosCommand}"
+                        IsVisible="{Binding MuestraTratamientos}"
                         BackgroundColor="White"
                         TextColor="#0F3556"
                         BorderColor="#D6DEE5"
@@ -144,6 +152,7 @@
                 <Button Grid.Column="2"
                         Text="Reportes"
                         Command="{Binding VerReportesCommand}"
+                        IsVisible="{Binding MuestraReportes}"
                         BackgroundColor="White"
                         TextColor="#0F3556"
                         BorderColor="#D6DEE5"

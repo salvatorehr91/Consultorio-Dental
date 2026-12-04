@@ -52,6 +52,26 @@ namespace Maui_ClinicaDental.Pages
         public DateTime FechaHoy { get; } = DateTime.Today;
         public int CitasHoyCount => CitasHoy.Count;
 
+        // 2026-12-03 (nombre en MainPage): el nombre de usuario de
+        // quien inició sesión. Se lee de la sesión guardada (ya
+        // viene cargada al entrar, y se refresca al cargar los
+        // datos por si la app arrancó con la sesión guardada).
+        private string _nombreUsuario = string.Empty;
+        public string NombreUsuario
+        {
+            get => _nombreUsuario;
+            private set { _nombreUsuario = value; OnPropertyChanged(); OnPropertyChanged(nameof(TieneNombreUsuario)); }
+        }
+        public bool TieneNombreUsuario => !string.IsNullOrWhiteSpace(NombreUsuario);
+
+        // 2026-12-03 (roles): el Dentista no ve Dentistas,
+        // Tratamientos ni Reportes en MainPage (igual que en el
+        // menú). Se refrescan en CargarDesdeApiAsync, cuando la
+        // sesión ya está cargada.
+        public bool MuestraDentistas => !_api.EsDentista;
+        public bool MuestraTratamientos => !_api.EsDentista;
+        public bool MuestraReportes => !_api.EsDentista;
+
         private int _totalPacientes = 128; // Ejemplo, hasta que el API responda.
         public int TotalPacientes
         {
@@ -131,6 +151,7 @@ namespace Maui_ClinicaDental.Pages
         public MainPageViewModel(ApiService? api = null)
         {
             _api = api ?? new ApiService();
+            NombreUsuario = _api.NombreUsuarioActual ?? string.Empty;
             BuscarPacienteCommand = new Command<string>(async texto => await BuscarPacienteAsync(texto));
             NuevaCitaCommand = new Command(async () => await NavegarAsync("NuevaCitaPage", "Nueva cita"));
             NuevoPacienteCommand = new Command(async () => await NavegarAsync("NuevoPacientePage", "Nuevo paciente"));
@@ -145,6 +166,14 @@ namespace Maui_ClinicaDental.Pages
         public async Task CargarDesdeApiAsync()
         {
             using var _ = CargandoScope.Activar(v => EstaCargando = v);
+            // 2026-12-03 (nombre en MainPage): la sesión guardada
+            // se carga aquí si la app arrancó con ella, así el
+            // nombre aparece aunque el constructor lo leyó vacío.
+            await ApiService.CargarSesionGuardadaAsync();
+            NombreUsuario = _api.NombreUsuarioActual ?? string.Empty;
+            OnPropertyChanged(nameof(MuestraDentistas));
+            OnPropertyChanged(nameof(MuestraTratamientos));
+            OnPropertyChanged(nameof(MuestraReportes));
             var citas = await _api.GetCitasHoyAsync();
             if (citas is null)
             {

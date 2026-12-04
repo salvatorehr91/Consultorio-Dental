@@ -36,7 +36,7 @@ namespace Maui_ClinicaDental.Service
             {
                 if (!string.IsNullOrWhiteSpace(BaseUrlOverride))
                     return BaseUrlOverride.TrimEnd('/') + "/";
-
+        
 #if ANDROID
                 return "http://10.0.2.2:5000/";
 #else
@@ -58,9 +58,28 @@ namespace Maui_ClinicaDental.Service
         private const string ClaveSesion = "sesion_activa";
         private static string? _token;
         private static string? _rol;
+        // 2026-12-03 (nombre en MainPage): el nombre de usuario de
+        // quien inició sesión (lo devuelve el login). Se guarda en
+        // Preferences junto con el rol, para que sobreviva al
+        // reinicio de la app igual que la sesión.
+        private static string? _nombreUsuario;
         public string? RolActual => _rol;
+        public string? NombreUsuarioActual => _nombreUsuario;
         public bool EsAdmin => _rol == "Admin";
+        // 2026-12-03 (dentista): el Dentista ve solo sus citas (el
+        // filtro lo aplica el API con el claim DentistaId del token).
+        public bool EsDentista => _rol == "Dentista";
+        // 2026-12-03 (roles): para decidir qué pantallas se muestran.
+        public bool EsRecepcionista => _rol == "Recepcionista";
         public static bool HaySesionGuardada() => Preferences.Get(ClaveSesion, false);
+
+        // 2026-12-04 (sesión expirada): cuando el API devuelve 401
+        // (token vencido) se avisa a la app para que mande al login.
+        // El evento se dispara una sola vez por sesión: con el token
+        // vencido TODAS las llamadas devuelven 401 y sin la guarda
+        // el aviso y la navegación se repetirían en cada llamada.
+        public static event Action? SesionExpirada;
+        private static bool _sesionExpiradaNotificada;
 
         public ApiService(HttpClient? http = null)
         {
@@ -87,6 +106,8 @@ namespace Maui_ClinicaDental.Service
 
                 _token = datos.Token;
                 _rol = datos.Rol;
+                _nombreUsuario = datos.NombreUsuario;
+                _sesionExpiradaNotificada = false;
                 await SecureStorage.SetAsync(ClaveToken, datos.Token);
                 Preferences.Set(ClaveSesion, true);
                 Preferences.Set("rol_usuario", datos.Rol);
@@ -111,6 +132,23 @@ namespace Maui_ClinicaDental.Service
             _rol = string.IsNullOrWhiteSpace(_token)
                 ? null
                 : Preferences.Get("rol_usuario", "Recepcionista");
+            _nombreUsuario = string.IsNullOrWhiteSpace(_token)
+                ? null
+                : Preferences.Get("nombre_usuario", string.Empty);
+        }
+
+        // 2026-12-04 (sesión expirada): el API devolvió 401 (token
+        // vencido). Se borra la sesión y se avisa una sola vez para
+        // que la app muestre "Tu sesión expiró" y vuelva al login.
+        // No se usa en el cierre manual de sesión (ese ya navega al
+        // login desde el menú y no debe mostrar "sesión expirada").
+        private static async Task NotificarSesionExpiradaAsync()
+        {
+            await CerrarSesionAsync();
+            if (_sesionExpiradaNotificada)
+                return;
+            _sesionExpiradaNotificada = true;
+            SesionExpirada?.Invoke();
         }
 
         // Cierra la sesión en todos lados: memoria, SecureStorage y
@@ -119,6 +157,7 @@ namespace Maui_ClinicaDental.Service
         {
             _token = null;
             _rol = null;
+            _nombreUsuario = null;
             SecureStorage.Remove(ClaveToken);
             Preferences.Set(ClaveSesion, false);
             Preferences.Remove("rol_usuario");
@@ -143,8 +182,8 @@ namespace Maui_ClinicaDental.Service
         public async Task<List<UsuarioDto>?> GetUsuariosAsync()
             => await GetAsync<List<UsuarioDto>>("auth/usuarios");
 
-        public async Task<(bool Ok, string? Error)> CrearUsuarioAsync(string nombreUsuario, string password, string rol)
-            => await PostAsync("auth/usuarios", new CrearUsuarioRequest(nombreUsuario, password, rol));
+        public async Task<(bool Ok, string? Error)> CrearUsuarioAsync(string nombreUsuario, string password, string rol, int? dentistaId = null)
+            => await PostAsync("auth/usuarios", new CrearUsuarioRequest(nombreUsuario, password, rol, dentistaId));
 
         public async Task<(bool Ok, string? Error)> CambiarEstadoUsuarioAsync(int usuarioId, bool activo)
             => await PutAsync($"auth/usuarios/{usuarioId}/activo", new CambiarEstadoUsuarioRequest(activo));
@@ -214,9 +253,30 @@ namespace Maui_ClinicaDental.Service
         public async Task<List<DentistaDto>?> GetDentistasAsync()
             => await GetAsync<List<DentistaDto>>("dentistas");
 
+        // Odontograma (2026-12-03): los 32 dientes del paciente en
+        // numeración FDI, con Sano por defecto en los sin registro.
+        // GET /odontograma/paciente/{pacienteId}
+        public async Task<List<OdontogramaDto>?> GetOdontogramaAsync(int pacienteId)
+            => await GetAsync<List<OdontogramaDto>>($"odontograma/paciente/{pacienteId}");
+
+        // PUT /odontograma — guarda o actualiza un diente.
+        public async Task<(bool Ok, string? Error)> ActualizarDienteAsync(ActualizarDienteRequest request)
+            => await PutAsync("odontograma", request);
+
+        // Odontograma por caras (2026-12-03): guarda o actualiza
+        // UNA cara del diente. PUT /odontograma/cara — devuelve el
+        // diente actualizado (con sus 5 caras y su Estado resumen).
+        public async Task<(bool Ok, OdontogramaDto? Diente, string? Error)> ActualizarCaraAsync(ActualizarCaraRequest request)
+            => await PutConRespuestaAsync<ActualizarCaraRequest, OdontogramaDto>("odontograma/cara", request);
+
         // GET /api/tratamientos
         public async Task<List<TratamientoDto>?> GetTratamientosAsync()
             => await GetAsync<List<TratamientoDto>>("tratamientos");
+
+        // Ficha clínica (2026-12-03): la historia del paciente en
+        // una sola llamada. GET /pacientes/{id}/ficha-clinica
+        public async Task<FichaClinicaDto?> GetFichaClinicaAsync(int pacienteId)
+            => await GetAsync<FichaClinicaDto>($"pacientes/{pacienteId}/ficha-clinica");
 
         // GET /api/pacientes/{id} — para precargar el formulario de edición.
         public async Task<PacienteDto?> GetPacienteAsync(int id)
@@ -351,7 +411,7 @@ namespace Maui_ClinicaDental.Service
                 var respuesta = await _http.GetAsync(url);
                 if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    await CerrarSesionAsync();
+                    await NotificarSesionExpiradaAsync();
                     UltimoError = "Sesión expirada. Vuelve a iniciar sesión.";
                     return default;
                 }
@@ -383,7 +443,7 @@ namespace Maui_ClinicaDental.Service
                 var respuesta = await _http.PostAsJsonAsync(url, body);
                 if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    await CerrarSesionAsync();
+                    await NotificarSesionExpiradaAsync();
                     return (false, "Sesión expirada. Vuelve a iniciar sesión.");
                 }
                 if (respuesta.StatusCode == HttpStatusCode.Forbidden)
@@ -414,7 +474,7 @@ namespace Maui_ClinicaDental.Service
                 var respuesta = await _http.PostAsJsonAsync(url, body);
                 if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    await CerrarSesionAsync();
+                    await NotificarSesionExpiradaAsync();
                     return (false, default, "Sesión expirada. Vuelve a iniciar sesión.");
                 }
                 if (respuesta.StatusCode == HttpStatusCode.Forbidden)
@@ -445,7 +505,7 @@ namespace Maui_ClinicaDental.Service
                 var respuesta = await _http.PutAsJsonAsync(url, body);
                 if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    await CerrarSesionAsync();
+                    await NotificarSesionExpiradaAsync();
                     return (false, "Sesión expirada. Vuelve a iniciar sesión.");
                 }
                 if (respuesta.StatusCode == HttpStatusCode.Forbidden)
@@ -466,6 +526,38 @@ namespace Maui_ClinicaDental.Service
             }
         }
 
+        // PUT con respuesta (2026-12-03): como PutAsync, pero
+        // deserializa el cuerpo de la respuesta (el diente
+        // actualizado, con sus caras y su Estado resumen).
+        private async Task<(bool Ok, TResult? Resultado, string? Error)> PutConRespuestaAsync<TBody, TResult>(string url, TBody body)
+        {
+            try
+            {
+                await AplicarTokenAsync();
+                var respuesta = await _http.PutAsJsonAsync(url, body);
+                if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    await NotificarSesionExpiradaAsync();
+                    return (false, default, "Sesión expirada. Vuelve a iniciar sesión.");
+                }
+                if (respuesta.StatusCode == HttpStatusCode.Forbidden)
+                    return (false, default, "No tienes permiso para hacer eso (se requiere Admin).");
+                if (respuesta.IsSuccessStatusCode)
+                    return (true, await respuesta.Content.ReadFromJsonAsync<TResult>(), null);
+
+                var detalle = await respuesta.Content.ReadAsStringAsync();
+                return (false, default, $"El servidor no actualizó el registro ({(int)respuesta.StatusCode}). {detalle}".Trim());
+            }
+            catch (HttpRequestException ex)
+            {
+                return (false, default, $"No se pudo conectar con el API. Revisa que esté corriendo. Detalle: {ex.Message}");
+            }
+            catch (TaskCanceledException)
+            {
+                return (false, default, "El API tardó demasiado en responder (timeout de 10 s).");
+            }
+        }
+
         // DELETE — sin cuerpo. El servidor devuelve 204 (sin contenido)
         // al borrar/dar de baja, y 409 con el motivo si no se puede
         // (una cita con pagos). El detalle se devuelve tal cual para
@@ -478,7 +570,7 @@ namespace Maui_ClinicaDental.Service
                 var respuesta = await _http.DeleteAsync(url);
                 if (respuesta.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    await CerrarSesionAsync();
+                    await NotificarSesionExpiradaAsync();
                     return (false, "Sesión expirada. Vuelve a iniciar sesión.");
                 }
                 if (respuesta.StatusCode == HttpStatusCode.Forbidden)

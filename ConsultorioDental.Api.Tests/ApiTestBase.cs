@@ -26,6 +26,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.VisualStudio.TestPlatform.TestHost;
 using NUnit.Framework;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -113,15 +114,31 @@ public class ApiTestBase
         await db.Bitacora.ExecuteDeleteAsync();
         await db.Pagos.ExecuteDeleteAsync();
         await db.CitaTratamientos.ExecuteDeleteAsync();
+        await db.CitaDientes.ExecuteDeleteAsync();
+        // 2026-12-03 (caras): las caras dependen del diente
+        // (OdontogramaCara.OdontogramaId), así que se borran
+        // antes que Odontograma.
+        await db.OdontogramaCaras.ExecuteDeleteAsync();
+        await db.Odontograma.ExecuteDeleteAsync();
         await db.Citas.ExecuteDeleteAsync();
         await db.Pacientes.ExecuteDeleteAsync();
+        // CORRECCIÓN 2026-12-03: Usuarios va ANTES que Dentistas.
+        // El usuario Dentista apunta a Dentistas (Usuarios.DentistaId,
+        // FK con Restrict), así que borrar Dentistas con un usuario
+        // dentista todavía en la tabla da el error 547
+        // (FK_Usuarios_Dentistas). Bitacora ya se borró arriba, así
+        // que Usuarios no tiene nada que lo bloquee aquí.
+        await db.Usuarios.ExecuteDeleteAsync();
         await db.Dentistas.ExecuteDeleteAsync();
         await db.Tratamientos.ExecuteDeleteAsync();
-        await db.Usuarios.ExecuteDeleteAsync();
 
         // Reinicia los identity para que cada prueba empiece en 1
         // (las pruebas asumen citas 1, 2 y 3 y pacientes 1-3).
-        foreach (var tabla in new[] { "Bitacora", "Pagos", "CitaTratamientos", "Citas", "Pacientes", "Dentistas", "Tratamientos", "Usuarios" })
+        // CitaDientes no va aquí: su clave es compuesta (CitaId,
+        // NumeroDiente) y no tiene identity; CHECKIDENT fallaría.
+        // OdontogramaCara tampoco (clave compuesta OdontogramaId,
+        // Cara, sin identity).
+        foreach (var tabla in new[] { "Bitacora", "Pagos", "CitaTratamientos", "Odontograma", "Citas", "Pacientes", "Usuarios", "Dentistas", "Tratamientos" })
             await db.Database.ExecuteSqlRawAsync($"DBCC CHECKIDENT ('{tabla}', RESEED, 0)");
 
         // El seeder crea el admin inicial (admin / Admin123!).

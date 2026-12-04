@@ -110,6 +110,16 @@ public class ReportesViewModel : INotifyPropertyChanged
     public async Task CargarDesdeApiAsync()
     {
         using var _ = CargandoScope.Activar(v => EstaCargando = v);
+        // 2026-12-03 (roles): el Dentista no ve reportes (el
+        // servidor devuelve 403, y antes la app lo mostraba como
+        // "error de conexión"). El menú y MainPage ya ocultan la
+        // pantalla; esto es el aviso claro por si se llega aquí.
+        await ApiService.CargarSesionGuardadaAsync();
+        if (_api.EsDentista)
+        {
+            AvisoApi = "Los reportes son solo para Admin y Recepcionista.";
+            return;
+        }
         if (Desde > Hasta)
         {
             AvisoApi = "La fecha Desde no puede ser mayor que Hasta.";

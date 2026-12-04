@@ -9,6 +9,22 @@ namespace Maui_ClinicaDental
         {
             InitializeComponent();
 
+            // 2026-12-03 (roles): el menú se ajusta al rol al
+            // abrirse y cada vez que aparece el Shell.
+            Appearing += (_, _) => RefrescarMenu();
+            RefrescarMenu();
+
+            // 2026-12-04 (sesión expirada): si el API devuelve 401
+            // (token vencido) se avisa y se vuelve al login. La
+            // suscripción es única y estática: el evento vive en
+            // ApiService y cada AppShell nuevo no debe suscribirse
+            // otra vez (se acumularían avisos y navegaciones).
+            if (!_sesionExpiradaSuscrita)
+            {
+                _sesionExpiradaSuscrita = true;
+                ApiService.SesionExpirada += OnSesionExpirada;
+            }
+
             Routing.RegisterRoute(nameof(NuevaCitaPage), typeof(NuevaCitaPage));
             Routing.RegisterRoute(nameof(NuevoPacientePage), typeof(NuevoPacientePage));
             Routing.RegisterRoute(nameof(PacientesPage), typeof(PacientesPage));
@@ -31,6 +47,61 @@ namespace Maui_ClinicaDental
             Routing.RegisterRoute(nameof(NuevoUsuarioPage), typeof(NuevoUsuarioPage));
             // 2026-11-21: bitácora de cambios (solo Admin).
             Routing.RegisterRoute(nameof(BitacoraPage), typeof(BitacoraPage));
+            // 2026-12-03 (odontograma y ficha): sin estas dos rutas
+            // Shell no encuentra OdontogramaPage ni FichaClinicaPage
+            // y la app se cierra con "unable to figure out route".
+            Routing.RegisterRoute(nameof(OdontogramaPage), typeof(OdontogramaPage));
+            Routing.RegisterRoute(nameof(FichaClinicaPage), typeof(FichaClinicaPage));
+        }
+
+        private static bool _sesionExpiradaSuscrita;
+
+        // 2026-12-04 (sesión expirada): el token venció. Se avisa
+        // "Tu sesión expiró" y se vuelve al login, igual que al
+        // cerrar sesión a mano (Application.Current.MainPage = new
+        // LoginPage()). Es estático para no retener un AppShell
+        // viejo: el evento es estático y el Shell se recrea en cada
+        // inicio de sesión. El evento llega desde el hilo de la
+        // llamada HTTP, así que se pasa por el Dispatcher de la UI.
+        private static void OnSesionExpirada()
+        {
+            Application.Current?.Dispatcher.Dispatch(async () =>
+            {
+                var pagina = Application.Current?.MainPage;
+                if (pagina is LoginPage)
+                    return;
+                if (pagina is not null)
+                    await pagina.DisplayAlert(
+                        "Sesión expirada",
+                        "Tu sesión expiró. Vuelve a iniciar sesión.",
+                        "OK");
+                Application.Current!.MainPage = new LoginPage();
+            });
+        }
+
+        // 2026-12-03 (roles): muestra solo las pantallas del rol
+        // que inició sesión. El Dentista no ve Dentistas,
+        // Tratamientos ni Reportes; Bitácora y Administrar usuarios
+        // son solo de Admin. Esto solo oculta: el servidor sigue
+        // bloqueando con 403 lo que no corresponde a cada rol, y los
+        // handlers de Bitácora y Usuarios conservan su aviso.
+        // Corrección: MenuItem NO tiene IsVisible (no es un
+        // VisualElement) y Shell NO tiene una colección MenuItems
+        // accesible (verificado en Microsoft Learn: MenuItems es
+        // propiedad de BaseShellItem, no de Shell), así que no se
+        // puede quitar el ítem del menú desde aquí. Lo que sí se
+        // puede es deshabilitarlo: el ítem se ve gris y no se puede
+        // tocar. Los botones de MainPage sí desaparecen (son
+        // controles visuales y usan IsVisible).
+        private async void RefrescarMenu()
+        {
+            await ApiService.CargarSesionGuardadaAsync();
+            var api = new ApiService();
+            MenuDentistas.IsEnabled = !api.EsDentista;
+            MenuTratamientos.IsEnabled = !api.EsDentista;
+            MenuReportes.IsEnabled = !api.EsDentista;
+            MenuBitacora.IsEnabled = api.EsAdmin;
+            MenuUsuarios.IsEnabled = api.EsAdmin;
         }
 
         // 2026-11-20 (menú): acceso directo a una pantalla. La

@@ -46,6 +46,9 @@ BEGIN
         Telefono        NVARCHAR(20)  NULL,
         Email           NVARCHAR(150) NULL,
         Direccion       NVARCHAR(250) NULL,
+        AlertasMedicas  NVARCHAR(500) NULL,
+        Enfermedades    NVARCHAR(500) NULL,
+        Medicamentos    NVARCHAR(500) NULL,
         Activo          BIT NOT NULL DEFAULT 1,
         FechaRegistro   DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
     );
@@ -154,14 +157,20 @@ BEGIN
         NombreUsuario  NVARCHAR(100) NOT NULL,
         PasswordHash   NVARCHAR(500) NOT NULL,
         Rol            NVARCHAR(20) NOT NULL DEFAULT 'Recepcionista'
-                       CHECK (Rol IN ('Admin','Recepcionista')),
+                       CHECK (Rol IN ('Admin','Recepcionista','Dentista')),
         Activo         BIT NOT NULL DEFAULT 1,
         FechaCreacion  DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        DentistaId     INT NULL
+                       CONSTRAINT FK_Usuarios_Dentistas
+                       FOREIGN KEY REFERENCES dbo.Dentistas(DentistaId),
 
         CONSTRAINT UQ_Usuarios_NombreUsuario UNIQUE (NombreUsuario)
     );
 
     CREATE INDEX IX_Usuarios_NombreUsuario ON dbo.Usuarios (NombreUsuario);
+    CREATE INDEX IX_Usuarios_DentistaId ON dbo.Usuarios (DentistaId);
+    CREATE UNIQUE INDEX UQ_Usuarios_DentistaId_Activo
+        ON dbo.Usuarios (DentistaId) WHERE DentistaId IS NOT NULL AND Activo = 1;
 END
 GO
 
@@ -195,6 +204,75 @@ GO
 -- ============================================================
 -- Datos de ejemplo (solo si las tablas están vacías)
 -- ============================================================
+
+-- ------------------------------------------------------------
+-- Odontograma (2026-12-03): el estado de cada diente de un
+-- paciente (numeración FDI). Solo se guarda la fila cuando el
+-- diente deja de estar Sano; el API devuelve los 32 dientes.
+-- ------------------------------------------------------------
+IF OBJECT_ID('dbo.Odontograma', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Odontograma (
+        OdontogramaId      INT IDENTITY(1,1) PRIMARY KEY,
+        PacienteId         INT NOT NULL
+                               CONSTRAINT FK_Odontograma_Pacientes
+                               FOREIGN KEY REFERENCES dbo.Pacientes(PacienteId),
+        NumeroDiente       INT NOT NULL,
+        Estado             NVARCHAR(20) NOT NULL DEFAULT 'Sano'
+                               CHECK (Estado IN ('Sano','Caries','Obturado','Corona','Endodoncia','Ausente','Implante','Fracturado')),
+        Notas              NVARCHAR(250) NULL,
+        FechaActualizacion DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+
+        CONSTRAINT UQ_Odontograma_Paciente_Diente UNIQUE (PacienteId, NumeroDiente)
+    );
+
+    CREATE INDEX IX_Odontograma_PacienteId ON dbo.Odontograma (PacienteId);
+END
+GO
+
+-- ------------------------------------------------------------
+-- OdontogramaCara (2026-12-03): las 5 caras de cada diente
+-- (Oclusal, Mesial, Distal, Vestibular, Lingual), cada una con
+-- su propio estado. Solo se guarda la fila cuando la cara deja
+-- de estar Sana.
+-- ------------------------------------------------------------
+IF OBJECT_ID('dbo.OdontogramaCara', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.OdontogramaCara (
+        OdontogramaId INT NOT NULL
+                         CONSTRAINT FK_OdontogramaCara_Odontograma
+                         FOREIGN KEY REFERENCES dbo.Odontograma(OdontogramaId),
+        Cara          NVARCHAR(20) NOT NULL,
+        Estado        NVARCHAR(20) NOT NULL
+                         CONSTRAINT CK_OdontogramaCara_Estado CHECK
+                         (Estado IN ('Sano','Caries','Obturado','Corona','Endodoncia','Ausente','Implante','Fracturado')),
+
+        CONSTRAINT PK_OdontogramaCara PRIMARY KEY (OdontogramaId, Cara)
+    );
+
+    CREATE INDEX IX_OdontogramaCara_OdontogramaId ON dbo.OdontogramaCara (OdontogramaId);
+END
+GO
+
+-- ------------------------------------------------------------
+-- CitaDientes (2026-12-03): los dientes que recibirán
+-- tratamiento en cada cita, en numeración FDI (11-18, 21-28,
+-- 31-38, 41-48). Una cita puede llevar varios dientes.
+-- ------------------------------------------------------------
+IF OBJECT_ID('dbo.CitaDientes', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.CitaDientes (
+        CitaId       INT NOT NULL
+                         CONSTRAINT FK_CitaDientes_Citas
+                         FOREIGN KEY REFERENCES dbo.Citas(CitaId),
+        NumeroDiente INT NOT NULL,
+
+        CONSTRAINT PK_CitaDientes PRIMARY KEY (CitaId, NumeroDiente)
+    );
+
+    CREATE INDEX IX_CitaDientes_NumeroDiente ON dbo.CitaDientes (NumeroDiente);
+END
+GO
 
 IF NOT EXISTS (SELECT 1 FROM dbo.Dentistas)
 BEGIN

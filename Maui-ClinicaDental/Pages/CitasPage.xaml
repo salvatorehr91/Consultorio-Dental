@@ -11,7 +11,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Maui_ClinicaDental.Pages.CitasPage"
-             Title="CitasPage"
+             Title="Página Citas"
              BackgroundColor="#F4F7F9">
 
     <Grid Padding="20,16"

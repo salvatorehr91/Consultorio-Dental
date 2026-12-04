@@ -33,7 +33,9 @@ namespace ConsultorioDental.Api.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-[Authorize]
+// 2026-12-03 (dentista): los reportes son globales, así que el
+// Dentista no entra; solo Admin y Recepcionista (como antes).
+[Authorize(Roles = "Admin,Recepcionista")]
 public class ReportesController : ControllerBase
 {
     private readonly ConsultorioDbContext _db;

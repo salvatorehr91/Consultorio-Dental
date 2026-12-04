@@ -36,11 +36,18 @@ public partial class NuevaCitaPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (BindingContext is NuevaCitaViewModel vm && !vm.EnEdicion)
-            // En edición no se recargan: CargarParaEditarAsync ya cargó
-            // los catálogos, y recargarlos reemplazaría las opciones
-            // por instancias nuevas y perdería la selección precargada.
-            await vm.CargarCatalogosDesdeApiAsync();
+        if (BindingContext is NuevaCitaViewModel vm)
+        {
+            if (!vm.EnEdicion)
+                // En edición no se recargan: CargarParaEditarAsync ya cargó
+                // los catálogos, y recargarlos reemplazaría las opciones
+                // por instancias nuevas y perdería la selección precargada.
+                await vm.CargarCatalogosDesdeApiAsync();
+
+            // 2026-12-03 (dientes): al volver del odontograma, la
+            // selección ya está en SeleccionDientes.
+            vm.RefrescarDientesSeleccionados();
+        }
     }
 }
 
@@ -89,7 +96,20 @@ public class NuevaCitaViewModel : INotifyPropertyChanged
     public OpcionPersona? PacienteSeleccionado
     {
         get => _pacienteSeleccionado;
-        set { _pacienteSeleccionado = value; OnPropertyChanged(); }
+        set
+        {
+            _pacienteSeleccionado = value;
+            OnPropertyChanged();
+            // 2026-12-03 (dientes): la selección pertenece a un
+            // paciente; si cambia el paciente, se limpia.
+            if (value is null || value.Id != SeleccionDientes.PacienteId)
+            {
+                SeleccionDientes.Limpiar();
+                DientesSeleccionados.Clear();
+                OnPropertyChanged(nameof(DientesTexto));
+                OnPropertyChanged(nameof(HayDientes));
+            }
+        }
     }
 
     private OpcionPersona? _dentistaSeleccionado;
@@ -162,6 +182,54 @@ public class NuevaCitaViewModel : INotifyPropertyChanged
         ? "Sin tratamiento seleccionado."
         : $"{TratamientoSeleccionado.Nombre} — ${TratamientoSeleccionado.Precio:0.00} · {TratamientoSeleccionado.DuracionMinutos} min";
 
+    // 2026-12-03 (dientes): los dientes que recibirán el
+    // tratamiento en esta cita, en numeración FDI. Se eligen en el
+    // odontograma (modo selección) y vuelven en SeleccionDientes.
+    public ObservableCollection<int> DientesSeleccionados { get; } = new();
+
+    public string DientesTexto => DientesSeleccionados.Count == 0
+        ? "Sin dientes seleccionados (opcional)."
+        : $"Dientes: {string.Join(", ", DientesSeleccionados)}";
+
+    public bool HayDientes => DientesSeleccionados.Count > 0;
+
+    // Al volver del odontograma, la selección ya está en
+    // SeleccionDientes; aquí se refleja en el formulario.
+    public void RefrescarDientesSeleccionados()
+    {
+        if (PacienteSeleccionado is null
+            || SeleccionDientes.PacienteId != PacienteSeleccionado.Id)
+            return;
+
+        DientesSeleccionados.Clear();
+        foreach (var numero in SeleccionDientes.Dientes)
+            DientesSeleccionados.Add(numero);
+        OnPropertyChanged(nameof(DientesTexto));
+        OnPropertyChanged(nameof(HayDientes));
+    }
+
+    private async Task SeleccionarDientesAsync()
+    {
+        if (PacienteSeleccionado is null)
+        {
+            MensajeError = "Elige primero un paciente para seleccionar sus dientes.";
+            return;
+        }
+
+        await Shell.Current.GoToAsync(
+            $"{nameof(OdontogramaPage)}?pacienteId={PacienteSeleccionado.Id}" +
+            $"&pacienteNombre={Uri.EscapeDataString(PacienteSeleccionado.NombreCompleto)}" +
+            "&modo=seleccion");
+    }
+
+    private void LimpiarDientes()
+    {
+        SeleccionDientes.Limpiar();
+        DientesSeleccionados.Clear();
+        OnPropertyChanged(nameof(DientesTexto));
+        OnPropertyChanged(nameof(HayDientes));
+    }
+
     private string _mensajeError = string.Empty;
     public string MensajeError
     {
@@ -181,16 +249,33 @@ public class NuevaCitaViewModel : INotifyPropertyChanged
 
     public ICommand GuardarCommand { get; }
     public ICommand CancelarCommand { get; }
+    public ICommand SeleccionarDientesCommand { get; }
+    public ICommand LimpiarDientesCommand { get; }
 
     public NuevaCitaViewModel(ApiService? api = null)
     {
         _api = api ?? new ApiService();
         GuardarCommand = new Command(async () => await GuardarAsync());
         CancelarCommand = new Command(async () => await Shell.Current.GoToAsync(".."));
+        SeleccionarDientesCommand = new Command(async () => await SeleccionarDientesAsync());
+        LimpiarDientesCommand = new Command(LimpiarDientes);
     }
+
+    // 2026-12-03 (formulario no se pierde): los catálogos se
+    // cargan UNA sola vez por formulario. Antes, OnAppearing los
+    // recargaba cada vez que se volvía a la página (por ejemplo,
+    // al regresar del odontograma) y el Clear() + volver a agregar
+    // creaba instancias nuevas: los pickers perdían su selección
+    // (Paciente, Dentista, Tratamiento) y, al ponerse en null el
+    // paciente, el setter limpiaba también los dientes elegidos.
+    private bool _catalogosCargados;
 
     public async Task CargarCatalogosDesdeApiAsync()
     {
+        if (_catalogosCargados)
+            return;
+        _catalogosCargados = true;
+
         using var _ = CargandoScope.Activar(v => EstaCargando = v);
         var pacientes = await _api.GetPacientesAsync();
         if (pacientes is not null)
@@ -249,6 +334,11 @@ public class NuevaCitaViewModel : INotifyPropertyChanged
             ? Tratamientos.FirstOrDefault(t => t.Id == cita.TratamientoId.Value)
             : null;
         DuracionMinutos = cita.DuracionMinutos;
+        // 2026-12-03 (dientes): precarga los dientes de la cita y
+        // los deja en SeleccionDientes para que el odontograma los
+        // muestre ya marcados si se abre en modo selección.
+        SeleccionDientes.Establecer(cita.PacienteId, cita.Dientes ?? new List<int>());
+        RefrescarDientesSeleccionados();
         OnPropertyChanged(nameof(EnEdicion));
     }
 
@@ -269,11 +359,16 @@ public class NuevaCitaViewModel : INotifyPropertyChanged
             return;
         }
 
-        var fechaHora = Fecha.Date + Hora;
+        // 2026-12-03 (hora): la fecha y hora se pasan a hora de
+        // México antes de enviarlas. El API guarda la cita tal como
+        // llega y calcula "hoy" en México, así que si el dispositivo
+        // está en otra zona (el emulador suele estar en UTC), la cita
+        // quedaba guardada con la hora del dispositivo.
+        var fechaHora = ZonaHoraria.AFechaMexico(Fecha.Date + Hora);
         // Al crear, la fecha no puede estar en el pasado. Al editar
         // no se aplica: una cita de ayer también se puede editar (por
         // ejemplo, para cambiar su estado o corregir sus notas).
-        if (!EnEdicion && fechaHora < DateTime.Now.AddMinutes(-1))
+        if (!EnEdicion && fechaHora < ZonaHoraria.AhoraEnMexico().AddMinutes(-1))
         {
             MensajeError = "La fecha y hora no pueden estar en el pasado.";
             return;
@@ -293,12 +388,15 @@ public class NuevaCitaViewModel : INotifyPropertyChanged
                     Estado,
                     motivo,
                     Notas,
-                    TratamientoSeleccionado?.Id));
+                    TratamientoSeleccionado?.Id,
+                    DientesSeleccionados.ToList()));
             if (!ok)
             {
                 MensajeError = error ?? "El servidor no actualizó la cita.";
                 return;
             }
+
+            SeleccionDientes.Limpiar();
 
             await Shell.Current.DisplayAlertAsync(
                 "Cita actualizada",
@@ -316,7 +414,8 @@ public class NuevaCitaViewModel : INotifyPropertyChanged
                 Estado,
                 motivo,
                 Notas,
-                TratamientoSeleccionado?.Id);
+                TratamientoSeleccionado?.Id,
+                DientesSeleccionados.ToList());
 
             var (ok, creada, error) = await _api.CrearCitaAsync(nuevaCita);
             if (!ok)
@@ -324,6 +423,8 @@ public class NuevaCitaViewModel : INotifyPropertyChanged
                 MensajeError = error ?? "El servidor no guardó la cita.";
                 return;
             }
+
+            SeleccionDientes.Limpiar();
 
             // 2026-11-25 (aviso diente): la cita que uno mismo crea
             // ya está vista, para que el diente no se encienda por ella.

@@ -69,6 +69,34 @@
                         TextColor="Black" />
             </VerticalStackLayout>
 
+            <!-- 2026-12-03 (ficha clínica): historia médica del paciente. -->
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Alertas médicas" FontSize="13" FontAttributes="Bold" TextColor="#0F3556" />
+                <Editor Placeholder="Ej.: alergia a la penicilina, diabetes (opcional)"
+                        Text="{Binding AlertasMedicas}"
+                        AutoSize="TextChanges"
+                        BackgroundColor="White"
+                        TextColor="Black" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Enfermedades" FontSize="13" FontAttributes="Bold" TextColor="#0F3556" />
+                <Editor Placeholder="Ej.: hipertensión (opcional)"
+                        Text="{Binding Enfermedades}"
+                        AutoSize="TextChanges"
+                        BackgroundColor="White"
+                        TextColor="Black" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Medicamentos" FontSize="13" FontAttributes="Bold" TextColor="#0F3556" />
+                <Editor Placeholder="Ej.: losartán 50 mg (opcional)"
+                        Text="{Binding Medicamentos}"
+                        AutoSize="TextChanges"
+                        BackgroundColor="White"
+                        TextColor="Black" />
+            </VerticalStackLayout>
+
             <Label Text="{Binding MensajeError}"
                    FontSize="13"
                    TextColor="#B3261E"

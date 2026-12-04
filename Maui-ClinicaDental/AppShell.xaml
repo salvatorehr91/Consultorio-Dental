@@ -27,32 +27,59 @@
     <MenuItem Text="Pagos"
               CommandParameter="PagosPage"
               Clicked="IrPagina_Clicked" />
-    <MenuItem Text="Dentistas"
+    <!-- 2026-12-03 (roles): estos cinco se deshabilitan según
+         el rol (RefrescarMenu en AppShell.xaml.cs): se ven grises
+         y no se pueden tocar. MAUI no permite ocultar un MenuItem
+         (no tiene IsVisible ni hay colección para quitarlo), así
+         que deshabilitar es lo que se puede hacer en el menú; en
+         MainPage los botones sí desaparecen. El Dentista no usa
+         Dentistas, Tratamientos ni Reportes; Bitácora y
+         Administrar usuarios son solo de Admin. -->
+    <MenuItem x:Name="MenuDentistas"
+              Text="Dentistas"
               CommandParameter="DentistasPage"
               Clicked="IrPagina_Clicked" />
-    <MenuItem Text="Tratamientos"
+    <MenuItem x:Name="MenuTratamientos"
+              Text="Tratamientos"
               CommandParameter="TratamientosPage"
               Clicked="IrPagina_Clicked" />
-    <MenuItem Text="Reportes"
+    <MenuItem x:Name="MenuReportes"
+              Text="Reportes"
               CommandParameter="ReportesPage"
               Clicked="IrPagina_Clicked" />
     <!-- 2026-11-21 (bitácora): solo Admin (el handler avisa si
          no lo es, igual que Administrar usuarios). -->
-    <MenuItem Text="Bitácora"
+    <MenuItem x:Name="MenuBitacora"
+              Text="Bitácora"
               Clicked="VerBitacora_Clicked" />
-
-    <!-- 2026-11-25 (actualización): revisión manual de una nueva
-         versión. La automática corre sola al abrir la app. -->
-    <!--<MenuItem Text="Buscar actualización"
-              Clicked="BuscarActualizacion_Clicked" />-->
 
     <!-- 2026-11-20 (usuarios): solo Admin (el handler avisa si
          no lo es). Cerrar sesión va después. -->
-    <MenuItem Text="Administrar usuarios"
+    <MenuItem x:Name="MenuUsuarios"
+              Text="Administrar usuarios"
               Clicked="AdministrarUsuarios_Clicked" />
 
     <!-- 2026-11-20 (login): cierra la sesión y vuelve a LoginPage. -->
     <MenuItem Text="Cerrar sesión"
               Clicked="CerrarSesion_Clicked" />
+
+    <!-- 2026-12-04 (actualización, pie fijo): "Buscar
+         actualización" ya no es un ítem del menú que se mueve
+         con la lista: queda fijo abajo con FlyoutFooter, para
+         encontrarlo siempre en el mismo sitio. La revisión
+         automática sigue corriendo sola al abrir la app; este
+         botón es solo la revisión manual. Usa el mismo handler
+         de siempre (BuscarActualizacion_Clicked). -->
+    <Shell.FlyoutFooter>
+        <VerticalStackLayout Spacing="0" Padding="0,0,0,8">
+            <BoxView HeightRequest="1" Color="#D6DEE5" Margin="16,0" />
+            <Button Text="Buscar actualización"
+                    Clicked="BuscarActualizacion_Clicked"
+                    BackgroundColor="Transparent"
+                    TextColor="#0F3556"
+                    FontSize="16"
+                    Margin="8,8,8,0" />
+        </VerticalStackLayout>
+    </Shell.FlyoutFooter>
 
 </Shell>

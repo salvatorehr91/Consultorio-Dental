@@ -22,7 +22,10 @@ public record PacienteDto(
     [property: JsonPropertyName("fechaNacimiento")] DateTime? FechaNacimiento,
     [property: JsonPropertyName("telefono")] string? Telefono,
     [property: JsonPropertyName("email")] string? Email,
-    [property: JsonPropertyName("direccion")] string? Direccion)
+    [property: JsonPropertyName("direccion")] string? Direccion,
+    [property: JsonPropertyName("alertasMedicas")] string? AlertasMedicas = null,
+    [property: JsonPropertyName("enfermedades")] string? Enfermedades = null,
+    [property: JsonPropertyName("medicamentos")] string? Medicamentos = null)
 {
     [JsonIgnore] public string NombreCompleto => $"{Nombre} {Apellido}".Trim();
 }
@@ -63,7 +66,8 @@ public record CitaDto(
     [property: JsonPropertyName("tratamiento")] string Tratamiento,
     [property: JsonPropertyName("motivo")] string? Motivo,
     [property: JsonPropertyName("notas")] string? Notas,
-    [property: JsonPropertyName("tratamientoId")] int? TratamientoId = null);
+    [property: JsonPropertyName("tratamientoId")] int? TratamientoId = null,
+    [property: JsonPropertyName("dientes")] List<int>? Dientes = null);
 
 // GET /api/pagos — un pago de dbo.Pagos, ya con el paciente,
 // el tratamiento y la fecha de la cita resueltos por el servidor,
@@ -138,7 +142,10 @@ public record ActualizarPacienteRequest(
     [property: JsonPropertyName("fechaNacimiento")] DateTime? FechaNacimiento,
     [property: JsonPropertyName("telefono")] string? Telefono,
     [property: JsonPropertyName("email")] string? Email,
-    [property: JsonPropertyName("direccion")] string? Direccion);
+    [property: JsonPropertyName("direccion")] string? Direccion,
+    [property: JsonPropertyName("alertasMedicas")] string? AlertasMedicas = null,
+    [property: JsonPropertyName("enfermedades")] string? Enfermedades = null,
+    [property: JsonPropertyName("medicamentos")] string? Medicamentos = null);
 
 public record ActualizarDentistaRequest(
     [property: JsonPropertyName("nombre")] string Nombre,
@@ -161,7 +168,37 @@ public record ActualizarCitaRequest(
     [property: JsonPropertyName("estado")] string Estado,
     [property: JsonPropertyName("motivo")] string? Motivo,
     [property: JsonPropertyName("notas")] string? Notas,
-    [property: JsonPropertyName("tratamientoId")] int? TratamientoId);
+    [property: JsonPropertyName("tratamientoId")] int? TratamientoId,
+    [property: JsonPropertyName("dientes")] List<int>? Dientes = null);
+
+// Ficha clínica (2026-12-03): la historia del paciente en una sola
+// llamada: sus datos, su historia médica, los dientes del
+// odontograma que no están Sanos y sus tratamientos realizados.
+public record TratamientoRealizadoDto(
+    [property: JsonPropertyName("citaId")] int CitaId,
+    [property: JsonPropertyName("fechaHora")] DateTime FechaHora,
+    [property: JsonPropertyName("dentistaNombre")] string DentistaNombre,
+    [property: JsonPropertyName("tratamiento")] string Tratamiento,
+    [property: JsonPropertyName("precio")] decimal Precio,
+    [property: JsonPropertyName("estado")] string Estado,
+    [property: JsonPropertyName("pagado")] decimal Pagado,
+    [property: JsonPropertyName("dientes")] List<int> Dientes);
+
+public record FichaClinicaDto(
+    [property: JsonPropertyName("pacienteId")] int PacienteId,
+    [property: JsonPropertyName("nombreCompleto")] string NombreCompleto,
+    [property: JsonPropertyName("fechaNacimiento")] DateTime? FechaNacimiento,
+    [property: JsonPropertyName("telefono")] string? Telefono,
+    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("direccion")] string? Direccion,
+    [property: JsonPropertyName("alertasMedicas")] string? AlertasMedicas,
+    [property: JsonPropertyName("enfermedades")] string? Enfermedades,
+    [property: JsonPropertyName("medicamentos")] string? Medicamentos,
+    [property: JsonPropertyName("dientesConEstado")] List<OdontogramaDto> DientesConEstado,
+    [property: JsonPropertyName("tratamientos")] List<TratamientoRealizadoDto> Tratamientos,
+    [property: JsonPropertyName("total")] decimal Total,
+    [property: JsonPropertyName("totalPagado")] decimal TotalPagado,
+    [property: JsonPropertyName("totalPendiente")] decimal TotalPendiente);
 
 // Conversiones DTO -> modelos que ya usan las páginas.
 public static class ApiModelExtensions
@@ -201,6 +238,7 @@ public static class ApiModelExtensions
         Estado = d.Estado,
         Motivo = d.Motivo,
         Notas = d.Notas,
+        Dientes = d.Dientes ?? new List<int>(),
     };
 
     public static CitaHoy ToCitaHoy(this CitaDto d) => new(
@@ -276,12 +314,48 @@ public record UsuarioDto(
     [property: JsonPropertyName("usuarioId")] int UsuarioId,
     [property: JsonPropertyName("nombreUsuario")] string NombreUsuario,
     [property: JsonPropertyName("rol")] string Rol,
-    [property: JsonPropertyName("activo")] bool Activo);
+    [property: JsonPropertyName("activo")] bool Activo,
+    [property: JsonPropertyName("dentistaId")] int? DentistaId = null,
+    [property: JsonPropertyName("dentistaNombre")] string? DentistaNombre = null);
 
 public record CrearUsuarioRequest(
     [property: JsonPropertyName("nombreUsuario")] string NombreUsuario,
     [property: JsonPropertyName("password")] string Password,
-    [property: JsonPropertyName("rol")] string Rol);
+    [property: JsonPropertyName("rol")] string Rol,
+    [property: JsonPropertyName("dentistaId")] int? DentistaId = null);
+
+// Odontograma (2026-12-03): un registro por diente del paciente.
+// NumeroDiente en numeración FDI (11-18, 21-28, 31-38, 41-48).
+// OdontogramaId es 0 cuando el diente no tiene registro guardado
+// (el API lo devuelve como Sano por defecto).
+// Cara del diente (2026-12-03): una de las 5 caras de la corona
+// (Oclusal, Mesial, Distal, Vestibular, Lingual) con su estado.
+public record CaraDto(
+    [property: JsonPropertyName("cara")] string Cara,
+    [property: JsonPropertyName("estado")] string Estado);
+
+public record OdontogramaDto(
+    [property: JsonPropertyName("odontogramaId")] int OdontogramaId,
+    [property: JsonPropertyName("pacienteId")] int PacienteId,
+    [property: JsonPropertyName("numeroDiente")] int NumeroDiente,
+    [property: JsonPropertyName("estado")] string Estado,
+    [property: JsonPropertyName("notas")] string? Notas,
+    [property: JsonPropertyName("fechaActualizacion")] DateTime FechaActualizacion,
+    [property: JsonPropertyName("caras")] List<CaraDto>? Caras = null,
+    [property: JsonPropertyName("estadoTratamiento")] string? EstadoTratamiento = null);
+
+public record ActualizarDienteRequest(
+    [property: JsonPropertyName("pacienteId")] int PacienteId,
+    [property: JsonPropertyName("numeroDiente")] int NumeroDiente,
+    [property: JsonPropertyName("estado")] string Estado,
+    [property: JsonPropertyName("notas")] string? Notas);
+
+public record ActualizarCaraRequest(
+    [property: JsonPropertyName("pacienteId")] int PacienteId,
+    [property: JsonPropertyName("numeroDiente")] int NumeroDiente,
+    [property: JsonPropertyName("cara")] string Cara,
+    [property: JsonPropertyName("estado")] string Estado,
+    [property: JsonPropertyName("notas")] string? Notas = null);
 
 public record CambiarEstadoUsuarioRequest(
     [property: JsonPropertyName("activo")] bool Activo);

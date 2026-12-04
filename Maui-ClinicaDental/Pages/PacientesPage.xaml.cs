@@ -126,6 +126,8 @@ public class PacientesViewModel : INotifyPropertyChanged
             null,
             "Ver pagos",
             "Nueva cita",
+            "Odontograma",
+            "Ficha clínica",
             "Editar",
             "Eliminar");
 
@@ -138,6 +140,18 @@ public class PacientesViewModel : INotifyPropertyChanged
                 break;
             case "Nueva cita":
                 await Shell.Current.GoToAsync(nameof(NuevaCitaPage));
+                break;
+            case "Odontograma":
+                // 2026-12-03: el odontograma del paciente (32 dientes).
+                await Shell.Current.GoToAsync(
+                    $"{nameof(OdontogramaPage)}?pacienteId={paciente.Id}" +
+                    $"&pacienteNombre={Uri.EscapeDataString(paciente.NombreCompleto)}");
+                break;
+            case "Ficha clínica":
+                // 2026-12-03: historia del paciente y tratamientos.
+                await Shell.Current.GoToAsync(
+                    $"{nameof(FichaClinicaPage)}?pacienteId={paciente.Id}" +
+                    $"&pacienteNombre={Uri.EscapeDataString(paciente.NombreCompleto)}");
                 break;
             case "Editar":
                 // NuevoPacientePage en modo edición: precarga el

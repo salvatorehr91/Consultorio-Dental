@@ -45,7 +45,20 @@
                         SelectedItem="{Binding Rol}"
                         BackgroundColor="White"
                         TextColor="Black" />
-                <Label Text="Admin: puede eliminar y administrar usuarios. Recepcionista: opera el día a día, no elimina."
+                <Label Text="Admin: puede eliminar y administrar usuarios. Recepcionista: opera el día a día, no elimina. Dentista: ve solo sus citas."
+                       FontSize="12"
+                       TextColor="#7A8A99" />
+            </VerticalStackLayout>
+
+            <!-- 2026-12-03 (dentista): solo cuando el rol es Dentista. -->
+            <VerticalStackLayout Spacing="4" IsVisible="{Binding MuestraDentista}">
+                <Label Text="Dentista ligado *" FontSize="13" FontAttributes="Bold" TextColor="#0F3556" />
+                <Picker ItemsSource="{Binding Dentistas}"
+                        ItemDisplayBinding="{Binding NombreCompleto}"
+                        SelectedItem="{Binding DentistaSeleccionado}"
+                        BackgroundColor="White"
+                        TextColor="Black" />
+                <Label Text="Este usuario solo verá las citas de ese dentista."
                        FontSize="12"
                        TextColor="#7A8A99" />
             </VerticalStackLayout>
