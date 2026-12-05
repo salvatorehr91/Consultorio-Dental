@@ -145,7 +145,11 @@ public class DienteItem : INotifyPropertyChanged
     }
 
     public bool MostrarPunto => !string.IsNullOrWhiteSpace(EstadoTratamiento);
-    public string ColorPunto => EstadoTratamiento == "Atendido" ? "#E6A817" : "#C0C0C0";
+    // 2026-12-04 (punto oscuro): el plateado era #C0C0C0 y en la
+    // celda blanca casi no se veía (probado en Android físico).
+    // Ahora es gris acero #6E7B8A, oscuro para que se lea, y
+    // sigue siendo gris frente al dorado #E6A817.
+    public string ColorPunto => EstadoTratamiento == "Atendido" ? "#E6A817" : "#6E7B8A";
 
     private bool _seleccionado;
     public bool Seleccionado

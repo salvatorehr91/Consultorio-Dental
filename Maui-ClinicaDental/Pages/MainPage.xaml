@@ -163,7 +163,7 @@
 
             <!-- Citas de hoy -->
             <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                <Label Text="Citas de hoy"
+                <Label Text="Citas del día"
                        FontSize="18"
                        FontAttributes="Bold"
                        TextColor="#0F3556" />
