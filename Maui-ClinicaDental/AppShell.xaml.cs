@@ -138,6 +138,24 @@ namespace Maui_ClinicaDental
             }
         }
 
+        // 2026-11-21 (reportes): abre la bitácora solo si el
+        // logueado es Admin o Recepcionista; si no, avisa y no abre (el servidor
+        // también lo bloquea con 403).
+        private async void VerReportes_Clicked(object? sender, EventArgs e)
+        {
+            Shell.Current.FlyoutIsPresented = false;
+            await ApiService.CargarSesionGuardadaAsync();
+            if (new ApiService().EsDentista)
+            {
+                await DisplayAlertAsync(
+                    "Solo Admin o Recepcionista",
+                    "Los reportes son solo para el administrador o recepcionista.",
+                    "OK");
+                return;
+            }
+            await Shell.Current.GoToAsync(nameof(BitacoraPage));
+        }
+
         // 2026-11-21 (bitácora): abre la bitácora solo si el
         // logueado es Admin; si no, avisa y no abre (el servidor
         // también lo bloquea con 403).

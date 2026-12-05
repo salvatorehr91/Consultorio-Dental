@@ -7,8 +7,11 @@
      con su color según su estado. Se toca un diente, se elige la
      cara y su estado, y se guarda con PUT /odontograma/cara.
      "Todo el diente" pone las 5 caras en el mismo estado.
-     Las cuadrículas usan BindableLayout sobre FlexLayout (no
-     CollectionView dentro de un ScrollView, que no mide su alto).
+     Cada arcada es una sola fila: un ScrollView horizontal con
+     un HorizontalStackLayout y BindableLayout (no FlexLayout con
+     Wrap, que partía los dientes en escalera, ni CollectionView
+     dentro de un ScrollView, que no mide su alto). En vertical
+     la fila se desliza de lado; en horizontal se ven los 16.
      Los dibujos usan Microsoft.Maui.Controls.Shapes (Path y
      Ellipse), sin paquetes nuevos. -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -34,9 +37,21 @@
                 <!-- 2026-12-04 (puntos dorado/plateado): dorado =
                      diente atendido, plateado = pendiente. Lo dice
                      el API por diente (EstadoTratamiento). -->
-                <Label Text="●  Dorado = atendido  ·  ●  Plateado = pendiente"
-                       FontSize="12"
-                       TextColor="#8A6D00" />
+                <!-- 2026-12-04 (punto oscuro): antes los dos ●
+                     eran del mismo color dorado oscuro (#8A6D00)
+                     porque el Label tenía un solo TextColor. Ahora
+                     cada ● lleva su color real: dorado #E6A817 y
+                     plateado oscuro #6E7B8A, igual que el punto. -->
+                <Label FontSize="12">
+                    <Label.FormattedText>
+                        <FormattedString>
+                            <Span Text="●  " TextColor="#E6A817" />
+                            <Span Text="Dorado = atendido  ·  " TextColor="#8A6D00" />
+                            <Span Text="●  " TextColor="#6E7B8A" />
+                            <Span Text="Plateado = pendiente" TextColor="#8A6D00" />
+                        </FormattedString>
+                    </Label.FormattedText>
+                </Label>
             </VerticalStackLayout>
 
             <!-- 2026-11-25 (loading): se ve mientras carga del API. -->
@@ -51,10 +66,16 @@
 
             <VerticalStackLayout Spacing="4">
                 <Label Text="Superior" FontSize="14" FontAttributes="Bold" TextColor="#0F3556" />
-                <FlexLayout BindableLayout.ItemsSource="{Binding DientesSuperiores}"
-                            Wrap="Wrap"
-                            JustifyContent="Start"
-                            AlignItems="Start">
+                <!-- 2026-12-04 (una fila): antes era FlexLayout con
+                     Wrap y los dientes se partían en escalera
+                     (7 + 7 + 2 en vertical). Ahora es una sola fila
+                     horizontal que se desliza: 16 dientes de 44 no
+                     caben en el ancho del teléfono en vertical. -->
+                <ScrollView Orientation="Horizontal"
+                            HorizontalScrollBarVisibility="Never"
+                            HeightRequest="118">
+                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding DientesSuperiores}"
+                                           Spacing="0">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="pages:DienteItem">
                             <Border WidthRequest="44"
@@ -130,8 +151,8 @@
                                      punto dorado en la esquina si el
                                      diente tiene tratamiento. -->
                                 <shapes:Ellipse Fill="{Binding ColorPunto}"
-                                                Stroke="#7A8A99"
-                                                StrokeThickness="0.5"
+                                                Stroke="#4E5A66"
+                                                StrokeThickness="1"
                                                 WidthRequest="12"
                                                 HeightRequest="12"
                                                 HorizontalOptions="End"
@@ -144,7 +165,8 @@
                             </Border>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
-                </FlexLayout>
+                    </HorizontalStackLayout>
+                </ScrollView>
                 <Label Text="Sextante 1 (18-14) · Sextante 2 (13-23) · Sextante 3 (24-28)"
                        FontSize="11"
                        TextColor="#7A8A99" />
@@ -152,10 +174,13 @@
 
             <VerticalStackLayout Spacing="4">
                 <Label Text="Inferior" FontSize="14" FontAttributes="Bold" TextColor="#0F3556" />
-                <FlexLayout BindableLayout.ItemsSource="{Binding DientesInferiores}"
-                            Wrap="Wrap"
-                            JustifyContent="Start"
-                            AlignItems="Start">
+                <!-- 2026-12-04 (una fila): igual que la superior,
+                     una sola fila horizontal que se desliza. -->
+                <ScrollView Orientation="Horizontal"
+                            HorizontalScrollBarVisibility="Never"
+                            HeightRequest="118">
+                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding DientesInferiores}"
+                                           Spacing="0">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="pages:DienteItem">
                             <Border WidthRequest="44"
@@ -226,8 +251,8 @@
                                      punto dorado en la esquina si el
                                      diente tiene tratamiento. -->
                                 <shapes:Ellipse Fill="{Binding ColorPunto}"
-                                                Stroke="#7A8A99"
-                                                StrokeThickness="0.5"
+                                                Stroke="#4E5A66"
+                                                StrokeThickness="1"
                                                 WidthRequest="12"
                                                 HeightRequest="12"
                                                 HorizontalOptions="End"
@@ -240,7 +265,8 @@
                             </Border>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
-                </FlexLayout>
+                    </HorizontalStackLayout>
+                </ScrollView>
                 <Label Text="Sextante 4 (38-34) · Sextante 5 (33-43) · Sextante 6 (44-48)"
                        FontSize="11"
                        TextColor="#7A8A99" />

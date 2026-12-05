@@ -43,16 +43,17 @@
               Text="Tratamientos"
               CommandParameter="TratamientosPage"
               Clicked="IrPagina_Clicked" />
+    <!-- 2026-11-21 (bitácora): solo Admin y Recepcionista (el handler avisa si
+     no lo es, igual que Administrar usuarios). -->
     <MenuItem x:Name="MenuReportes"
               Text="Reportes"
               CommandParameter="ReportesPage"
-              Clicked="IrPagina_Clicked" />
+              Clicked="VerReportes_Clicked" />
     <!-- 2026-11-21 (bitácora): solo Admin (el handler avisa si
          no lo es, igual que Administrar usuarios). -->
     <MenuItem x:Name="MenuBitacora"
               Text="Bitácora"
               Clicked="VerBitacora_Clicked" />
-
     <!-- 2026-11-20 (usuarios): solo Admin (el handler avisa si
          no lo es). Cerrar sesión va después. -->
     <MenuItem x:Name="MenuUsuarios"
