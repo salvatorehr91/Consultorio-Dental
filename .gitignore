@@ -12,3 +12,9 @@
 /ConsultorioDental.Api/appsettings.Staging.example.json
 
 /ConsultorioDental.Api/appsettings.Development.json
+/ConsultorioDental.Api.Tests/.vs/
+/ConsultorioDental.Api.Tests/bin
+/ConsultorioDental.Api.Tests/obj/
+/ConsultorioDental.Api/bin/
+/.vs/
+*.aab
