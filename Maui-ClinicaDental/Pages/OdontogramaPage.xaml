@@ -267,7 +267,7 @@
                     </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
                 </ScrollView>
-                <Label Text="Sextante 4 (38-34) · Sextante 5 (33-43) · Sextante 6 (44-48)"
+                <Label Text="Sextante 6 (48-44) · Sextante 5 (43-33) · Sextante 4 (34-38)"
                        FontSize="11"
                        TextColor="#7A8A99" />
             </VerticalStackLayout>

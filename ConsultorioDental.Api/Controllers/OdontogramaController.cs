@@ -32,15 +32,19 @@ namespace ConsultorioDental.Api.Controllers;
 [Authorize]
 public class OdontogramaController : ControllerBase
 {
-    // Numeración FDI, en el orden en que se dibuja: superior
-    // derecha (18-11), superior izquierda (21-28), inferior
-    // izquierda (31-38), inferior derecha (41-48).
+    // Numeración FDI, en el orden en que se dibuja: vista de
+    // frente, como ver al paciente. Superior derecha (18-11),
+    // superior izquierda (21-28), inferior derecha (48-41),
+    // inferior izquierda (31-38). Así los molares quedan en los
+    // extremos de cada fila y cada diente superior queda sobre
+    // su inferior (18 sobre 48). Antes la fila inferior iba
+    // 31-38 y 41-48, al revés que la superior.
     public static readonly int[] DientesFdi =
     {
         18, 17, 16, 15, 14, 13, 12, 11,
         21, 22, 23, 24, 25, 26, 27, 28,
-        31, 32, 33, 34, 35, 36, 37, 38,
-        41, 42, 43, 44, 45, 46, 47, 48
+        48, 47, 46, 45, 44, 43, 42, 41,
+        31, 32, 33, 34, 35, 36, 37, 38
     };
 
     // Las 5 caras de la corona, en el orden en que se resumen

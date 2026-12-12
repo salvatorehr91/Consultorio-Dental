@@ -26,6 +26,26 @@ public class OdontogramaTests : ApiTestBase
     }
 
     [Test]
+    public async Task Odontograma_OrdenFdi_VistaDeFrente()
+    {
+        await AutenticarComoAdminAsync();
+
+        var respuesta = await Cliente.GetAsync("odontograma/paciente/1");
+        Assert.That(respuesta.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var dientes = await respuesta.Content.ReadFromJsonAsync<List<OdontogramaDto>>();
+        // Vista de frente, como ver al paciente: arriba 18-11 y
+        // 21-28; abajo 48-41 y 31-38, con los molares en los
+        // extremos de cada fila.
+        Assert.That(dientes!.Select(d => d.NumeroDiente), Is.EqualTo(new[]
+        {
+            18, 17, 16, 15, 14, 13, 12, 11,
+            21, 22, 23, 24, 25, 26, 27, 28,
+            48, 47, 46, 45, 44, 43, 42, 41,
+            31, 32, 33, 34, 35, 36, 37, 38
+        }));
+    }
+
+    [Test]
     public async Task Odontograma_ActualizarDiente_SeReflejaEnGet()
     {
         await AutenticarComoAdminAsync();
