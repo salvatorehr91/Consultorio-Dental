@@ -8,9 +8,6 @@
 /ConsultorioDental.Api/Program.cs
 /ConsultorioDental.Api/appsettings.Staging.json
 /ConsultorioDental.Api/appsettings.Production.json
-/ConsultorioDental.Api/appsettings.Development.example.json
-/ConsultorioDental.Api/appsettings.Staging.example.json
-
 /ConsultorioDental.Api/appsettings.Development.json
 /ConsultorioDental.Api.Tests/.vs/
 /ConsultorioDental.Api.Tests/bin
@@ -18,3 +15,4 @@
 /ConsultorioDental.Api/bin/
 /.vs/
 *.aab
+*.apk

@@ -32,6 +32,12 @@
         public string Estado { get; init; } = "Programada";
         public string? Motivo { get; init; }
         public string? Notas { get; init; }
+        // 2026-12-03 (dientes): los dientes que recibirán el
+        // tratamiento en esta cita, en numeración FDI.
+        public List<int> Dientes { get; init; } = new();
+        public string DientesTexto => Dientes.Count == 0
+            ? "Sin dientes seleccionados"
+            : $"Dientes: {string.Join(", ", Dientes)}";
 
         public string Hora => FechaHora.ToString("HH:mm");
         public string FechaCorta => FechaHora.ToString("dd/MM");
@@ -54,5 +60,6 @@
     string Estado,
     string? Motivo,
     string? Notas,
-    int? TratamientoId);
+    int? TratamientoId,
+    List<int>? Dientes = null);
 }

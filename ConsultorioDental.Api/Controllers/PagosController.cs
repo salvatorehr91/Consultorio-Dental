@@ -14,6 +14,7 @@
 using ConsultorioDental.Api.Context;
 using ConsultorioDental.Api.Data;
 using ConsultorioDental.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,7 @@ namespace ConsultorioDental.Api.Controllers;
 
 [ApiController]
 [Route("[controller]")]
+[Authorize]
 public class PagosController : ControllerBase
 {
     private static readonly string[] MetodosValidos =
@@ -30,10 +32,12 @@ public class PagosController : ControllerBase
 
     private readonly ConsultorioDbContext _db;
     private readonly IConfiguration _config;
-    public PagosController(ConsultorioDbContext db, IConfiguration config)
+    private readonly BitacoraService _bitacora;
+    public PagosController(ConsultorioDbContext db, IConfiguration config, BitacoraService bitacora)
     {
         _db = db;
         _config = config;
+        _bitacora = bitacora;
     }
 
     private static PagoDto ToDto(Pago p) => new(
@@ -74,6 +78,17 @@ public class PagosController : ControllerBase
         .Include(p => p.Cita).ThenInclude(c => c.Dentista)
         .Include(p => p.Cita).ThenInclude(c => c.CitaTratamientos).ThenInclude(ct => ct.Tratamiento);
 
+    // 2026-12-03 (dentista): los pagos son de sus citas; el filtro
+    // va por el dentista de la cita del pago.
+    private IQueryable<Pago> QueryFiltrada()
+    {
+        var query = QueryBase();
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue)
+            query = query.Where(p => p.Cita.DentistaId == filtro.Value);
+        return query;
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<PagoDto>>> Get(
         [FromQuery] int? citaId,
@@ -83,7 +98,7 @@ public class PagosController : ControllerBase
         [FromQuery] string? metodo,
         [FromQuery] string? estado)
     {
-        var query = QueryBase();
+        var query = QueryFiltrada();
 
         if (citaId.HasValue)
             query = query.Where(p => p.CitaId == citaId.Value);
@@ -105,14 +120,14 @@ public class PagosController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<PagoDto>> GetById(int id)
     {
-        var pago = await QueryBase().FirstOrDefaultAsync(p => p.PagoId == id);
+        var pago = await QueryFiltrada().FirstOrDefaultAsync(p => p.PagoId == id);
         return pago is null ? NotFound() : Ok(ToDto(pago));
     }
 
     [HttpGet("{id:int}/comprobante")]
     public async Task<ActionResult<ComprobanteDto>> GetComprobante(int id)
     {
-        var pago = await QueryBase().FirstOrDefaultAsync(p => p.PagoId == id);
+        var pago = await QueryFiltrada().FirstOrDefaultAsync(p => p.PagoId == id);
         return pago is null ? NotFound() : Ok(ToComprobante(pago));
     }
 
@@ -121,6 +136,11 @@ public class PagosController : ControllerBase
     {
         if (!await _db.Citas.AnyAsync(c => c.CitaId == dto.CitaId))
             return BadRequest($"No existe la cita {dto.CitaId}.");
+
+        // 2026-12-03 (dentista): no registra pagos de citas ajenas.
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue && !await _db.Citas.AnyAsync(c => c.CitaId == dto.CitaId && c.DentistaId == filtro.Value))
+            return NotFound();
 
         if (dto.Monto <= 0)
             return BadRequest("Monto debe ser mayor que 0.");
@@ -145,6 +165,7 @@ public class PagosController : ControllerBase
         await _db.SaveChangesAsync();
 
         var creado = await QueryBase().FirstAsync(p => p.PagoId == pago.PagoId);
+        await _bitacora.RegistrarAsync("RegistrarPago", "Pago", pago.PagoId, $"${pago.Monto:0.00} ({pago.MetodoPago}) — Cita {pago.CitaId}");
         return CreatedAtAction(nameof(GetById), new { id = pago.PagoId }, ToDto(creado));
     }
 }

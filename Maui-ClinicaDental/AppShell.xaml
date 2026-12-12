@@ -3,12 +3,84 @@
     x:Class="Maui_ClinicaDental.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:local="clr-namespace:Maui_ClinicaDental"
+    xmlns:local="clr-namespace:Maui_ClinicaDental.Pages"
     Title="Consultorio Dental">
 
     <ShellContent
-        Title="Inicio"
+        Title="Menu"
         ContentTemplate="{DataTemplate local:MainPage}"
         Route="MainPage" />
+
+    <!-- 2026-11-20 (menú): acceso directo a todas las pantallas.
+         "Inicio" vuelve a la pantalla principal. Las rutas son
+         absolutas (//): cada toque aterriza limpio en esa pantalla,
+         sin apilar copias encima de la anterior. -->
+    <MenuItem Text="Inicio"
+              CommandParameter="MainPage"
+              Clicked="IrPagina_Clicked" />
+    <MenuItem Text="Pacientes"
+              CommandParameter="PacientesPage"
+              Clicked="IrPagina_Clicked" />
+    <MenuItem Text="Citas"
+              CommandParameter="CitasPage"
+              Clicked="IrPagina_Clicked" />
+    <MenuItem Text="Pagos"
+              CommandParameter="PagosPage"
+              Clicked="IrPagina_Clicked" />
+    <!-- 2026-12-03 (roles): estos cinco se deshabilitan según
+         el rol (RefrescarMenu en AppShell.xaml.cs): se ven grises
+         y no se pueden tocar. MAUI no permite ocultar un MenuItem
+         (no tiene IsVisible ni hay colección para quitarlo), así
+         que deshabilitar es lo que se puede hacer en el menú; en
+         MainPage los botones sí desaparecen. El Dentista no usa
+         Dentistas, Tratamientos ni Reportes; Bitácora y
+         Administrar usuarios son solo de Admin. -->
+    <MenuItem x:Name="MenuDentistas"
+              Text="Dentistas"
+              CommandParameter="DentistasPage"
+              Clicked="IrPagina_Clicked" />
+    <MenuItem x:Name="MenuTratamientos"
+              Text="Tratamientos"
+              CommandParameter="TratamientosPage"
+              Clicked="IrPagina_Clicked" />
+    <!-- 2026-11-21 (bitácora): solo Admin y Recepcionista (el handler avisa si
+     no lo es, igual que Administrar usuarios). -->
+    <MenuItem x:Name="MenuReportes"
+              Text="Reportes"
+              CommandParameter="ReportesPage"
+              Clicked="VerReportes_Clicked" />
+    <!-- 2026-11-21 (bitácora): solo Admin (el handler avisa si
+         no lo es, igual que Administrar usuarios). -->
+    <MenuItem x:Name="MenuBitacora"
+              Text="Bitácora"
+              Clicked="VerBitacora_Clicked" />
+    <!-- 2026-11-20 (usuarios): solo Admin (el handler avisa si
+         no lo es). Cerrar sesión va después. -->
+    <MenuItem x:Name="MenuUsuarios"
+              Text="Administrar usuarios"
+              Clicked="AdministrarUsuarios_Clicked" />
+
+    <!-- 2026-11-20 (login): cierra la sesión y vuelve a LoginPage. -->
+    <MenuItem Text="Cerrar sesión"
+              Clicked="CerrarSesion_Clicked" />
+
+    <!-- 2026-12-04 (actualización, pie fijo): "Buscar
+         actualización" ya no es un ítem del menú que se mueve
+         con la lista: queda fijo abajo con FlyoutFooter, para
+         encontrarlo siempre en el mismo sitio. La revisión
+         automática sigue corriendo sola al abrir la app; este
+         botón es solo la revisión manual. Usa el mismo handler
+         de siempre (BuscarActualizacion_Clicked). -->
+    <Shell.FlyoutFooter>
+        <VerticalStackLayout Spacing="0" Padding="0,0,0,8">
+            <BoxView HeightRequest="1" Color="#D6DEE5" Margin="16,0" />
+            <Button Text="Buscar actualización"
+                    Clicked="BuscarActualizacion_Clicked"
+                    BackgroundColor="Transparent"
+                    TextColor="#0F3556"
+                    FontSize="16"
+                    Margin="8,8,8,0" />
+        </VerticalStackLayout>
+    </Shell.FlyoutFooter>
 
 </Shell>

@@ -14,6 +14,7 @@
 using ConsultorioDental.Api.Context;
 using ConsultorioDental.Api.Data;
 using ConsultorioDental.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,7 @@ namespace ConsultorioDental.Api.Controllers;
 
 [ApiController]
 [Route("[controller]")]
+[Authorize]
 public class CitasController : ControllerBase
 {
     private static readonly string[] EstadosValidos =
@@ -39,7 +41,12 @@ public class CitasController : ControllerBase
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaMexico).Date;
 
     private readonly ConsultorioDbContext _db;
-    public CitasController(ConsultorioDbContext db) => _db = db;
+    private readonly BitacoraService _bitacora;
+    public CitasController(ConsultorioDbContext db, BitacoraService bitacora)
+    {
+        _db = db;
+        _bitacora = bitacora;
+    }
 
     private static CitaDto ToDto(Cita c) => new(
         c.CitaId,
@@ -53,18 +60,30 @@ public class CitasController : ControllerBase
         c.CitaTratamientos.FirstOrDefault()?.Tratamiento.Nombre ?? c.Motivo ?? string.Empty,
         c.Motivo,
         c.Notas,
-        c.CitaTratamientos.FirstOrDefault()?.TratamientoId);
+        c.CitaTratamientos.FirstOrDefault()?.TratamientoId,
+        c.CitaDientes.Select(cd => cd.NumeroDiente).OrderBy(n => n).ToList());
 
     private IQueryable<Cita> QueryBase() => _db.Citas
         .Include(c => c.Paciente)
         .Include(c => c.Dentista)
-        .Include(c => c.CitaTratamientos).ThenInclude(ct => ct.Tratamiento);
+        .Include(c => c.CitaTratamientos).ThenInclude(ct => ct.Tratamiento)
+        .Include(c => c.CitaDientes);
+
+    // 2026-12-03 (dentista): las consultas se filtran a sus citas.
+    private IQueryable<Cita> QueryFiltrada()
+    {
+        var query = QueryBase();
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue)
+            query = query.Where(c => c.DentistaId == filtro.Value);
+        return query;
+    }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CitaDto>>> Get(
         [FromQuery] DateTime? fecha, [FromQuery] string? estado)
     {
-        var query = QueryBase();
+        var query = QueryFiltrada();
 
         if (fecha.HasValue)
             query = query.Where(c => c.FechaHora.Date == fecha.Value.Date);
@@ -80,17 +99,33 @@ public class CitasController : ControllerBase
     public async Task<ActionResult<IEnumerable<CitaDto>>> GetHoy()
     {
         var hoy = HoyEnMexico();
-        var citas = await QueryBase()
+        var citas = await QueryFiltrada()
             .Where(c => c.FechaHora.Date == hoy)
             .OrderBy(c => c.FechaHora)
             .ToListAsync();
         return Ok(citas.Select(ToDto));
     }
 
+    // GET /citas/nuevas?desdeId=5 — cuántas citas hay con id mayor
+    // que desdeId (para el aviso del diente en MainPage). No devuelve
+    // las citas, solo el conteo y el id mayor.
+    [HttpGet("nuevas")]
+    public async Task<IActionResult> Nuevas([FromQuery] int desdeId = 0)
+    {
+        var query = _db.Citas.AsQueryable();
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue)
+            query = query.Where(c => c.DentistaId == filtro.Value);
+
+        var ultimoId = await query.MaxAsync(c => (int?)c.CitaId) ?? 0;
+        var cantidad = await query.CountAsync(c => c.CitaId > desdeId);
+        return Ok(new NuevasCitasDto(cantidad, ultimoId));
+    }
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<CitaDto>> GetById(int id)
     {
-        var cita = await QueryBase().FirstOrDefaultAsync(c => c.CitaId == id);
+        var cita = await QueryFiltrada().FirstOrDefaultAsync(c => c.CitaId == id);
         return cita is null ? NotFound() : Ok(ToDto(cita));
     }
 
@@ -105,8 +140,14 @@ public class CitasController : ControllerBase
         if (cita is null)
             return NotFound();
 
+        // 2026-12-03 (dentista): no cambia el estado de citas ajenas.
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue && cita.DentistaId != filtro.Value)
+            return NotFound();
+
         cita.Estado = dto.Estado;
         await _db.SaveChangesAsync();
+        await _bitacora.RegistrarAsync("CambiarEstado", "Cita", cita.CitaId, $"Cita del {cita.FechaHora:dd/MM/yyyy HH:mm} → {dto.Estado}");
 
         var actualizada = await QueryBase().FirstAsync(c => c.CitaId == id);
         return Ok(ToDto(actualizada));
@@ -142,9 +183,21 @@ public class CitasController : ControllerBase
 
         var cita = await _db.Citas
             .Include(c => c.CitaTratamientos)
+            .Include(c => c.CitaDientes)
             .FirstOrDefaultAsync(c => c.CitaId == id);
         if (cita is null)
             return NotFound();
+
+        // 2026-12-03 (dentista): no edita citas ajenas ni las mueve
+        // a otro dentista.
+        var filtro = AccesoDentista.FiltroDentistaId(User);
+        if (filtro.HasValue && (cita.DentistaId != filtro.Value || dto.DentistaId != filtro.Value))
+            return NotFound();
+
+        // 2026-12-03 (dientes): solo numeración FDI, sin repetidos.
+        var dientes = (dto.Dientes ?? new List<int>()).Distinct().OrderBy(n => n).ToList();
+        if (dientes.Any(n => !OdontogramaController.DientesFdi.Contains(n)))
+            return BadRequest("Número de diente no válido. Usa numeración FDI (11-18, 21-28, 31-38, 41-48).");
 
         cita.PacienteId = dto.PacienteId;
         cita.DentistaId = dto.DentistaId;
@@ -166,17 +219,25 @@ public class CitasController : ControllerBase
             });
         }
 
+        // 2026-12-03 (dientes): se reemplaza la lista completa.
+        _db.CitaDientes.RemoveRange(cita.CitaDientes);
+        foreach (var numero in dientes)
+            _db.CitaDientes.Add(new CitaDiente { CitaId = cita.CitaId, NumeroDiente = numero });
+
         await _db.SaveChangesAsync();
+        await _bitacora.RegistrarAsync("Editar", "Cita", cita.CitaId, $"Cita del {cita.FechaHora:dd/MM/yyyy HH:mm} ({cita.Estado})");
 
         var actualizada = await QueryBase().FirstAsync(c => c.CitaId == id);
         return Ok(ToDto(actualizada));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
         var cita = await _db.Citas
             .Include(c => c.CitaTratamientos)
+            .Include(c => c.CitaDientes)
             .FirstOrDefaultAsync(c => c.CitaId == id);
         if (cita is null)
             return NotFound();
@@ -187,9 +248,11 @@ public class CitasController : ControllerBase
         if (await _db.Pagos.AnyAsync(p => p.CitaId == id))
             return Conflict("No se puede eliminar la cita porque ya tiene pagos registrados. Cambia su estado a Cancelada en su lugar.");
 
+        _db.CitaDientes.RemoveRange(cita.CitaDientes);
         _db.CitaTratamientos.RemoveRange(cita.CitaTratamientos);
         _db.Citas.Remove(cita);
         await _db.SaveChangesAsync();
+        await _bitacora.RegistrarAsync("Eliminar", "Cita", cita.CitaId, $"Cita del {cita.FechaHora:dd/MM/yyyy HH:mm} ({cita.Estado})");
         return NoContent();
     }
 
@@ -207,6 +270,16 @@ public class CitasController : ControllerBase
 
         if (dto.DuracionMinutos <= 0)
             return BadRequest("DuracionMinutos debe ser mayor que 0.");
+
+        // 2026-12-03 (dentista): solo registra citas para sí mismo.
+        var filtroDentista = AccesoDentista.FiltroDentistaId(User);
+        if (filtroDentista.HasValue && dto.DentistaId != filtroDentista.Value)
+            return BadRequest("Un dentista solo puede registrar citas para sí mismo.");
+
+        // 2026-12-03 (dientes): solo numeración FDI, sin repetidos.
+        var dientes = (dto.Dientes ?? new List<int>()).Distinct().OrderBy(n => n).ToList();
+        if (dientes.Any(n => !OdontogramaController.DientesFdi.Contains(n)))
+            return BadRequest("Número de diente no válido. Usa numeración FDI (11-18, 21-28, 31-38, 41-48).");
 
         Tratamiento? tratamiento = null;
         if (dto.TratamientoId.HasValue)
@@ -230,6 +303,13 @@ public class CitasController : ControllerBase
         _db.Citas.Add(cita);
         await _db.SaveChangesAsync();
 
+        // 2026-12-03 (dientes): los dientes que recibirán el
+        // tratamiento en esta cita.
+        foreach (var numero in dientes)
+            _db.CitaDientes.Add(new CitaDiente { CitaId = cita.CitaId, NumeroDiente = numero });
+        if (dientes.Count > 0)
+            await _db.SaveChangesAsync();
+
         if (tratamiento is not null)
         {
             _db.CitaTratamientos.Add(new CitaTratamiento
@@ -242,6 +322,7 @@ public class CitasController : ControllerBase
             await _db.SaveChangesAsync();
         }
 
+        await _bitacora.RegistrarAsync("Crear", "Cita", cita.CitaId, $"Cita del {cita.FechaHora:dd/MM/yyyy HH:mm} ({cita.Estado})");
         var creada = await QueryBase().FirstAsync(c => c.CitaId == cita.CitaId);
         return CreatedAtAction(nameof(GetById), new { id = cita.CitaId }, ToDto(creada));
     }

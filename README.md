@@ -75,6 +75,8 @@ Consultorio-Dental/
     └── Controllers/             # Pacientes, Dentistas, Tratamientos, Citas, Pagos, Reportes, Auth, Bitacora, Version
 ```
 
+Hay un README propio en cada proyecto: `Maui-ClinicaDental/README.md` y `ConsultorioDental.Api/README.md`.
+
 ## Base de datos
 
 Ejecuta `DB/ConsultorioDental.sql` en SQL Server Management Studio o con `sqlcmd`. El script es idempotente: crea la base `ConsultorioDental` si no existe, crea las tablas solo si no existen y carga datos de ejemplo solo si las tablas están vacías. Los scripts numerados (`002` a `007`) son las migraciones que agregaron usuarios, bitácora, el rol Dentista, el odontograma, la ficha clínica y las caras del odontograma a bases ya existentes.
@@ -171,21 +173,24 @@ La URL base del API está en `Service/ApiService.cs`: `https://localhost:65350/`
 
 ### Cadena de conexión
 
-`Program.cs` lee `ConnectionStrings:SqlConnection`, con `DefaultConnection` como respaldo, y falla al arrancar con un mensaje claro si no hay ninguna. En `appsettings.json` va la cadena base (localhost, `Trusted_Connection`).
-
-Para desarrollo local, crea tu propio `appsettings.Development.json` (no se sube al repo) o, mejor, usa variable de entorno o User Secrets:
+`Program.cs` lee `ConnectionStrings:DefaultConnection` (con `SqlConnection` como respaldo del nombre viejo) y falla al arrancar con un mensaje claro si no hay ninguna. La cadena **no** está en `appsettings.Staging.json` ni en `appsettings.Production.json`: se pone por variable de entorno, que tiene prioridad sobre cualquier `appsettings.json`:
 
 ```powershell
 $env:ConnectionStrings__DefaultConnection = "Server=TU_SERVIDOR;Database=ConsultorioDental;User Id=TU_USUARIO;Password=TU_PASSWORD;TrustServerCertificate=True"
 ```
 
+Para guardarla permanente en tu PC, hay un script en la documentación del proyecto (`configurar-conexion.ps1`): pregunta servidor, usuario y contraseña sin mostrarla y la guarda como variable de entorno de usuario, sin escribirla en ningún archivo. En desarrollo local también vale User Secrets:
+
 ```powershell
 cd ConsultorioDental.Api
-dotnet user-secrets init
-dotnet user-secrets set "ConnectionStrings:SqlConnection" "Server=SALVATORE;Database=ConsultorioDental;User Id=logic;Password=TU_PASSWORD"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=ConsultorioDental;Trusted_Connection=True;TrustServerCertificate=True"
 ```
 
-> Nunca subas contraseñas a Git. Los archivos `appsettings.Development.json` y `appsettings.Staging.json` no están versionados.
+En `appsettings.json` va solo la cadena base de desarrollo (localhost, `Trusted_Connection`, sin contraseña).
+
+> Nunca subas contraseñas a Git. `appsettings.Development.json` no se sube al repo.
+
+El entorno de pruebas se llama **Staging** en el proyecto (Swagger se enciende en Development y Staging); en la documentación es el **UAT**. Los perfiles de ejecución son Development (`https://localhost:65350`), UAT y Producción (`http://localhost:5000`).
 
 ### Datos del consultorio (comprobante)
 
@@ -219,7 +224,7 @@ En `appsettings.json`, sección `"Actualizacion"`:
 ## Cómo correrlo
 
 1. **Base de datos**: ejecuta `DB/ConsultorioDental.sql` en SQL Server.
-2. **API**: abre `ConsultorioDental.Api/ConsultorioDental.Api.sln` en Visual Studio, revisa la cadena de conexión y corre el proyecto. Verifica en Swagger `GET /api/citas/hoy`.
+2. **API**: abre `ConsultorioDental.Api/ConsultorioDental.Api.sln` en Visual Studio, revisa la cadena de conexión y corre el proyecto. Verifica en Swagger `GET /citas/hoy` (Swagger tiene botón Authorize: inicia sesión en `POST /auth/login` y pega el token).
 3. **App MAUI**: abre la solución de `Maui-ClinicaDental`, ponla como proyecto de inicio y corre en Windows, Android o el emulador. Si el API corre en otro puerto o en otra máquina, ajusta `ApiService.BaseUrlOverride`.
 4. **En un teléfono físico**: genera el APK (Publish → Ad Hoc, el archivo `-Signed.apk`), instálalo y apunta la app al API por la IP de tu PC o por la URL pública del reenvío de VS Code.
 
