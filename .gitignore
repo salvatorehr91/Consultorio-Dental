@@ -2,17 +2,17 @@
 # Este archivo .gitignore ha sido creado automáticamente por Microsoft(R) Visual Studio.
 ################################################################################
 
-/ConsultorioDental.Api/bin/Debug/net8.0
-/ConsultorioDental.Api/.vs
-/ConsultorioDental.Api/obj
-/ConsultorioDental.Api/Program.cs
-/ConsultorioDental.Api/appsettings.Staging.json
-/ConsultorioDental.Api/appsettings.Production.json
-/ConsultorioDental.Api/appsettings.Development.json
-/ConsultorioDental.Api.Tests/.vs/
-/ConsultorioDental.Api.Tests/bin
-/ConsultorioDental.Api.Tests/obj/
-/ConsultorioDental.Api/bin/
-/.vs/
+# Carpetas de compilación (valen para todos los proyectos del repo:
+# API, MAUI y pruebas).
+bin/
+obj/
+
+# Carpeta de Visual Studio.
+.vs/
+
+# Paquetes de Android (el APK sin firmar tampoco se sube; el firmado
+# se distribuye por GitHub Releases, no por el repo).
 *.aab
 *.apk
+
+/ConsultorioDental.Api/appsettings.Development.json

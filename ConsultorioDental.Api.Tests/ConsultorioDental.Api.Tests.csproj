@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <!-- InMemory solo lo usa la prueba unitaria de BitacoraService;
          las pruebas de integración usan SQL Server (ver ApiTestBase). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />

@@ -20,10 +20,8 @@
 // de romperse. Nunca se lanza la excepción al ViewModel.
 
 using Maui_ClinicaDental.Models;
-using Microsoft.Maui.Storage;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 
 namespace Maui_ClinicaDental.Service
 {
@@ -40,7 +38,7 @@ namespace Maui_ClinicaDental.Service
 #if ANDROID
                 return "http://10.0.2.2:5000/";
 #else
-                return "https://localhost:65350/";
+                return "https://vdhcknwq-5000.usw3.devtunnels.ms/";
 #endif
             }
         }
