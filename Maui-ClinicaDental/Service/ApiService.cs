@@ -38,7 +38,7 @@ namespace Maui_ClinicaDental.Service
 #if ANDROID
                 return "http://10.0.2.2:5000/";
 #else
-                return "https://vdhcknwq-5000.usw3.devtunnels.ms/";
+                return "https://localhost:65350/";
 #endif
             }
         }
