@@ -153,7 +153,7 @@ namespace Maui_ClinicaDental
                     "OK");
                 return;
             }
-            await Shell.Current.GoToAsync(nameof(BitacoraPage));
+            await Shell.Current.GoToAsync(nameof(ReportesPage));
         }
 
         // 2026-11-21 (bitácora): abre la bitácora solo si el
