@@ -20,7 +20,7 @@ public class VersionController : ControllerBase
     [HttpGet]
     [AllowAnonymous]
     public IActionResult Get() => Ok(new VersionAppDto(
-        _config["Actualizacion:Version"] ?? "1.0.0.0",
+        _config["Actualizacion:Version"] ?? "1.0.1",
         _config["Actualizacion:UrlApk"] ?? string.Empty,
         _config["Actualizacion:Notas"]));
 }
