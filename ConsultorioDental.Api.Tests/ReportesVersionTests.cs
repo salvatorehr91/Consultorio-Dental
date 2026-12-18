@@ -56,7 +56,7 @@ public class ReportesVersionTests : ApiTestBase
         Assert.That(respuesta.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var version = await respuesta.Content.ReadFromJsonAsync<VersionAppDto>();
-        Assert.That(version!.Version, Is.EqualTo("1.0.0.0"));
+        Assert.That(version!.Version, Is.EqualTo("1.0.1"));
         Assert.That(version.UrlApk, Is.Not.Empty);
     }
 }

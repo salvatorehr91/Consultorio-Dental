@@ -1,0 +1,88 @@
+# release-apk.yml — Publica el APK firmado al subir un tag v*.
+#
+# Flujo: crear el tag (ej. v1.0.0.2) y subirlo. El workflow compila
+# la app MAUI para Android con la versión del tag dentro del APK,
+# lo firma con el keystore guardado como secreto y lo adjunta al
+# Release de GitHub con el nombre que espera la URL estable:
+# com.consultoriodental.app.apk
+#
+# Secretos requeridos (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_BASE64  el .keystore convertido a base64
+#   ANDROID_KEY_ALIAS        alias de la llave
+#   ANDROID_KEY_PASSWORD     contraseña de la llave
+#   ANDROID_STORE_PASSWORD   contraseña del keystore
+
+name: Publicar APK
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publicar-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Instalar el workload de MAUI para Android
+        run: dotnet workload install maui-android
+
+      - name: Calcular la versión desde el tag
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          IFS='.' read -r A B C D <<< "$VERSION"
+          CODIGO=$(( ${A:-0} * 1000000 + ${B:-0} * 10000 + ${C:-0} * 100 + ${D:-0} ))
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
+          echo "Versión $VERSION (versionCode $CODIGO)"
+
+      - name: Restaurar el keystore desde el secreto
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      - name: Compilar y firmar el APK
+        env:
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          dotnet publish Maui-ClinicaDental/Maui-ClinicaDental.csproj \
+            -f net11.0-android \
+            -c Release \
+            -p:ApplicationDisplayVersion=${{ steps.version.outputs.version }} \
+            -p:ApplicationVersion=${{ steps.version.outputs.codigo }} \
+            -p:AndroidPackageFormat=apk \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$RUNNER_TEMP/release.keystore" \
+            -p:AndroidSigningKeyAlias="$KEY_ALIAS" \
+            -p:AndroidSigningKeyPass="$KEY_PASSWORD" \
+            -p:AndroidSigningStorePass="$STORE_PASSWORD"
+
+      - name: Renombrar el APK al nombre de la URL estable
+        run: |
+          cp Maui-ClinicaDental/bin/Release/net11.0-android/publish/com.consultoriodental.app-Signed.apk \
+             com.consultoriodental.app.apk
+          ls -la com.consultoriodental.app.apk
+
+      - name: Crear el Release (si no existe) y adjuntar el APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes
+          gh release upload "$GITHUB_REF_NAME" com.consultoriodental.app.apk --clobber
