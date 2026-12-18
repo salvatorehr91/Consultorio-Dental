@@ -2,7 +2,7 @@
 
 Aplicación para un consultorio dental: app móvil y de escritorio en **.NET MAUI**, API REST en **ASP.NET Core 11** y base de datos en **SQL Server**.
 
-> Estado: en desarrollo, funcional de extremo a extremo en local y en dispositivo físico Android. Las pantallas crean, editan y consultan registros reales a través del API, con datos de ejemplo como respaldo si el API no responde. El API tiene un proyecto de pruebas de integración (85 pruebas, todas pasando). La versión **1.0.1** de la app se publicó el 2026-12-18: al subir el tag `v1.0.1`, el workflow de GitHub Actions (`.github/workflows/release-apk.yml`) compila la app MAUI para Android, firma el APK con el keystore guardado como secreto y lo adjunta a la release como `com.consultoriodental.app.apk`, descargable desde la URL estable `https://github.com/salvatorehr91/Consultorio-Dental/releases/latest/download/com.consultoriodental.app.apk`.
+> Estado: en desarrollo, funcional de extremo a extremo en local y en dispositivo físico Android (APK Ad Hoc). Las pantallas crean, editan y consultan registros reales a través del API, con datos de ejemplo como respaldo si el API no responde. El API tiene un proyecto de pruebas de integración (85 pruebas, todas pasando). La versión **1.0.1** de la app se publicó el 2026-12-18: al subir el tag `v1.0.1`, el workflow de GitHub Actions (`.github/workflows/release-apk.yml`) compila la app MAUI para Android, firma el APK con el keystore guardado como secreto y lo adjunta a la release como `com.consultoriodental.app.apk`, descargable desde la URL estable `https://github.com/salvatorehr91/Consultorio-Dental/releases/latest/download/com.consultoriodental.app.apk`.
 
 ## Qué hace
 
