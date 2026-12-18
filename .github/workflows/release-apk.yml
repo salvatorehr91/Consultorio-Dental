@@ -35,6 +35,15 @@ jobs:
         with:
           dotnet-version: "11.0.x"
 
+      # .NET for Android se compila con JDK 21. El runner ubuntu-latest
+      # ya no garantiza esa versión por defecto, así que se fija aquí
+      # para que la primera corrida no dependa de la imagen del runner.
+      - name: Instalar JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: "21"
+
       - name: Instalar el workload de MAUI para Android
         run: dotnet workload install maui-android
 
@@ -47,6 +56,24 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
           echo "Versión $VERSION (versionCode $CODIGO)"
+
+      - name: Verificar que los 4 secretos existen
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          FALTAN=""
+          [ -n "$KEYSTORE_BASE64" ] || FALTAN="$FALTAN ANDROID_KEYSTORE_BASE64"
+          [ -n "$KEY_ALIAS" ] || FALTAN="$FALTAN ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || FALTAN="$FALTAN ANDROID_KEY_PASSWORD"
+          [ -n "$STORE_PASSWORD" ] || FALTAN="$FALTAN ANDROID_STORE_PASSWORD"
+          if [ -n "$FALTAN" ]; then
+            echo "Faltan secretos por configurar:$FALTAN"
+            exit 1
+          fi
+          echo "Los 4 secretos están configurados."
 
       - name: Restaurar el keystore desde el secreto
         env:
