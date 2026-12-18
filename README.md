@@ -2,7 +2,7 @@
 
 Aplicación para un consultorio dental: app móvil y de escritorio en **.NET MAUI**, API REST en **ASP.NET Core 11** y base de datos en **SQL Server**.
 
-> Estado: en desarrollo, funcional de extremo a extremo en local y en dispositivo físico Android (APK Ad Hoc). Las pantallas crean, editan y consultan registros reales a través del API, con datos de ejemplo como respaldo si el API no responde. El API tiene un proyecto de pruebas de integración (84 pruebas). Validado contra `main` (`93a38d6`) el 2026-12-11.
+> Estado: en desarrollo, funcional de extremo a extremo en local y en dispositivo físico Android. Las pantallas crean, editan y consultan registros reales a través del API, con datos de ejemplo como respaldo si el API no responde. El API tiene un proyecto de pruebas de integración (85 pruebas, todas pasando). La versión **1.0.1** de la app se publicó el 2026-12-18: al subir el tag `v1.0.1`, el workflow de GitHub Actions (`.github/workflows/release-apk.yml`) compila la app MAUI para Android, firma el APK con el keystore guardado como secreto y lo adjunta a la release como `com.consultoriodental.app.apk`, descargable desde la URL estable `https://github.com/salvatorehr91/Consultorio-Dental/releases/latest/download/com.consultoriodental.app.apk`.
 
 ## Qué hace
 
@@ -23,7 +23,7 @@ Aplicación para un consultorio dental: app móvil y de escritorio en **.NET MAU
 - **Indicador de carga**: cada pantalla muestra un indicador mientras valida el acceso al API; si el API no responde, el indicador desaparece y sale el aviso amarillo.
 - **Actualización de la app**: al abrir, la app revisa si hay una versión nueva en el API y avisa con un botón Descargar (el APK se distribuye por GitHub Releases); también se puede revisar a mano desde el menú. Android no permite instalar en silencio fuera de Play Store: la instalación la confirma el usuario.
 - **Aviso de cita nueva**: cuando se registra una cita nueva, el diente 🦷 de la pantalla principal se ilumina en dorado con el conteo (se revisa cada 2 minutos). Tocar el diente marca las citas como vistas y abre Citas.
-- **Pruebas de integración**: proyecto `ConsultorioDental.Api.Tests` con 84 pruebas (NUnit + `WebApplicationFactory`) contra una base SQL Server separada de pruebas.
+- **Pruebas de integración**: proyecto `ConsultorioDental.Api.Tests` con 85 pruebas (NUnit + `WebApplicationFactory`) contra una base SQL Server separada de pruebas.
 
 ## Tecnologías
 
@@ -69,7 +69,7 @@ Consultorio-Dental/
 │   │   ├── UsuariosPage.xaml(.cs)   # Administrar usuarios (solo Admin)
 │   │   ├── NuevoUsuarioPage.xaml(.cs)
 │   │   └── BitacoraPage.xaml(.cs)   # Bitácora de cambios (solo Admin)
-│   ├── AppShell.xaml(.cs)       # Rutas Shell (16 registradas) + menú lateral
+│   ├── AppShell.xaml(.cs)       # Menú lateral + 16 rutas registradas (MainPage va como ShellContent en el XAML)
 │   ├── Models/                  # ApiModels.cs, Citas.cs, Pacientes.cs, …
 │   └── Service/
 │       ├── ApiService.cs        # Consumo del API REST
@@ -87,7 +87,7 @@ Consultorio-Dental/
 │   ├── Models/Entidades.cs
 │   ├── Data/                    # Dtos.cs, AccesoDentista.cs, BitacoraService.cs
 │   └── Controllers/             # Pacientes, Dentistas, Tratamientos, Citas, Pagos, Reportes, Auth, Bitacora, Version, Odontograma
-└── ConsultorioDental.Api.Tests/ # Pruebas de integración del API (84 pruebas)
+└── ConsultorioDental.Api.Tests/ # Pruebas de integración del API (85 pruebas)
 ```
 
 Hay un README propio en cada proyecto: `Maui-ClinicaDental/README.md` y `ConsultorioDental.Api/README.md`.
@@ -166,7 +166,7 @@ Decisiones deliberadas:
 
 ## App MAUI
 
-Páginas registradas en `AppShell` (las 17, en `Maui-ClinicaDental/Pages/`). El menú lateral da acceso directo a Inicio, Pacientes, Citas, Pagos, Dentistas, Tratamientos, Reportes, Bitácora, Administrar usuarios y Cerrar sesión, con **Buscar actualización** fijo abajo; las páginas de formulario, la ficha, el odontograma y el Login no están en el menú. Según el rol, los ítems que no tocan se ven grises y no se pueden tocar (MAUI Shell no permite ocultar un `MenuItem`); en MainPage los botones sí desaparecen:
+Las 17 páginas viven en `Maui-ClinicaDental/Pages/`: MainPage es el contenido principal del Shell (`ShellContent` en `AppShell.xaml`) y las otras 16 se registran como rutas en `AppShell.xaml.cs`. El menú lateral da acceso directo a Inicio, Pacientes, Citas, Pagos, Dentistas, Tratamientos, Reportes, Bitácora, Administrar usuarios y Cerrar sesión, con **Buscar actualización** fijo abajo; las páginas de formulario, la ficha, el odontograma y el Login no están en el menú. Según el rol, los ítems que no tocan se ven grises y no se pueden tocar (MAUI Shell no permite ocultar un `MenuItem`); en MainPage los botones sí desaparecen:
 
 - **MainPage**: encabezado del consultorio, saludo con el nombre del usuario, buscador de pacientes, resumen del día (citas del día y próxima cita), acciones rápidas y lista de citas del día.
 - **PacientesPage**: lista con búsqueda y contador; al tocar un paciente se puede editar, eliminar, ir a **Ver pagos** (historial con ese paciente seleccionado y el filtro bloqueado), a su **ficha clínica** o a su **odontograma**.
@@ -184,7 +184,7 @@ Páginas registradas en `AppShell` (las 17, en `Maui-ClinicaDental/Pages/`). El 
 
 **Indicador de carga**: cada pantalla muestra un `ActivityIndicator` mientras valida el acceso al API (`Service/CargandoScope.cs`: una línea por método, se apaga solo en cualquier salida). Mientras carga, las listas se ocultan para que no parpadee el "No hay registros", y los botones Entrar/Guardar se bloquean.
 
-**Actualización**: al abrir MainPage la app consulta `GET /version` una vez por sesión; si hay una versión más reciente, avisa con Descargar (abre el enlace del APK en el navegador) o Después. El botón "Buscar actualización" (fijo abajo del menú) revisa a mano y dice "Estás al día" si no hay nada nuevo. La versión instalada es `ApplicationDisplayVersion` del `.csproj` (`com.consultoriodental.app`, versión `1.0`).
+**Actualización**: al abrir MainPage la app consulta `GET /version` una vez por sesión; si hay una versión más reciente, avisa con Descargar (abre el enlace del APK en el navegador) o Después. El botón "Buscar actualización" (fijo abajo del menú) revisa a mano y dice "Estás al día" si no hay nada nuevo. La versión instalada es `ApplicationDisplayVersion` del `.csproj` (`com.consultoriodental.app`, versión actual `1.0.1`, `ApplicationVersion` 2).
 
 **Aviso de cita nueva**: MainPage revisa cada 2 minutos `GET /citas/nuevas` y, si hay citas con id mayor que la última vista, el diente 🦷 se ilumina en dorado con el conteo. Tocar el diente (o abrir Citas) las marca como vistas. La primera vez no avisa de lo que ya existe, y una cita creada desde el mismo teléfono no enciende el aviso. El aviso solo funciona con la app abierta; con la app cerrada haría falta notificación push (no implementada).
 
@@ -236,17 +236,17 @@ En `appsettings.json`, sección `"Actualizacion"`:
 
 ```json
 "Actualizacion": {
-  "Version": "1.0.0.0",
+  "Version": "1.0.1",
   "UrlApk": "https://github.com/salvatorehr91/Consultorio-Dental/releases/latest/download/com.consultoriodental.app.apk",
   "Notas": ""
 }
 ```
 
-`Version` debe ser la misma que `ApplicationDisplayVersion` en el `.csproj` de la app. `UrlApk` es la descarga directa del APK publicado en GitHub Releases (sube el APK firmado como archivo del release, con el nombre `com.consultoriodental.app.apk`; el enlace `releases/latest/download/...` siempre apunta al APK de la última versión). Para publicar una versión nueva: sube `ApplicationDisplayVersion`, genera el APK (Publish → Ad Hoc, el firmado `-Signed.apk`), súbelo a un release nuevo con ese mismo nombre de archivo y pon la misma versión en `appsettings.json`. El APK y el AAB **no** se suben al repo (están en el `.gitignore` como `*.apk` y `*.aab`); el `.keystore` de la firma tampoco se sube nunca.
+`Version` debe ser la misma que `ApplicationDisplayVersion` en el `.csproj` de la app. `UrlApk` es la descarga directa del APK publicado en GitHub Releases (sube el APK firmado como archivo del release, con el nombre `com.consultoriodental.app.apk`; el enlace `releases/latest/download/...` siempre apunta al APK de la última versión). Para publicar una versión nueva: sube `ApplicationDisplayVersion` en el `.csproj` y `"Actualizacion:Version"` en `appsettings.json` a la misma versión (tres partes, p. ej. `1.0.2`; MAUI no acepta cuatro), y sube un tag `vX.Y.Z`: el workflow `.github/workflows/release-apk.yml` compila la app para Android, la firma con el keystore guardado como secreto de GitHub Actions y adjunta el APK a la release con el nombre `com.consultoriodental.app.apk`. También se puede generar a mano (Publish → Ad Hoc, el firmado `-Signed.apk`) y subirlo a la release con ese mismo nombre. El APK y el AAB **no** se suben al repo (están en el `.gitignore` como `*.apk` y `*.aab`); el `.keystore` de la firma tampoco se sube nunca.
 
 ## Pruebas
 
-`ConsultorioDental.Api.Tests` trae 84 pruebas de integración (NUnit + `WebApplicationFactory`) que corren contra una base SQL Server separada, `ConsultorioDental_Tests`, en el mismo servidor de desarrollo (la cadena se deriva de `DefaultConnection` cambiando el catálogo; una guarda en `ApiTestBase` truena si el catálogo no es el de pruebas). Cada prueba reinicia las tablas en orden seguro para las llaves foráneas y vuelve a sembrar los datos de ejemplo. El proyecto de pruebas no se despliega a UAT ni a producción.
+`ConsultorioDental.Api.Tests` trae 85 pruebas de integración (NUnit + `WebApplicationFactory`) que corren contra una base SQL Server separada, `ConsultorioDental_Tests`, en el mismo servidor de desarrollo (la cadena se deriva de `DefaultConnection` cambiando el catálogo; una guarda en `ApiTestBase` truena si el catálogo no es el de pruebas). Cada prueba reinicia las tablas en orden seguro para las llaves foráneas y vuelve a sembrar los datos de ejemplo. El proyecto de pruebas no se despliega a UAT ni a producción.
 
 ## Cómo correrlo
 
@@ -261,8 +261,6 @@ En `appsettings.json`, sección `"Actualizacion"`:
 - Datos reales del consultorio en la sección `"Consultorio"` (hoy son marcadores de ejemplo).
 - Captura de la pantalla principal (para este README).
 - Elegir dónde publicar el API y la base (Azure App Service + Azure SQL es la opción recomendada); hoy el API corre en local y el teléfono llega por el reenvío de VS Code.
-- Publicar la versión nueva: subir `ApplicationDisplayVersion` y `"Actualizacion:Version"`, corregir el `UrlApk` de `appsettings.json` (hoy apunta a una página de commits, no a la descarga de la release) y cortar la release con el APK firmado.
-- Arreglar el `.gitignore` de la raíz (hoy solo ignora `bin/Debug/net8.0` de la API e ignora por error `Program.cs` y los `appsettings` de Staging/Production).
 
 ## Capturas de pantalla
 
