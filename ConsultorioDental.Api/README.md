@@ -2,7 +2,7 @@
 
 API REST para el consultorio dental: pacientes con ficha clínica y odontograma por caras, dentistas, tratamientos, citas (con dientes a tratar), pagos con comprobante, reportes, login con roles (Admin, Recepcionista, Dentista) y bitácora. La base de datos es SQL Server (script en `../DB/ConsultorioDental.sql`); Entity Framework Core solo la lee, no la crea.
 
-> Estado: funcional de extremo a extremo en local, con 84 pruebas de integración en `../ConsultorioDental.Api.Tests`. Validado contra `main` (`93a38d6`) el 2026-12-11.
+> Estado: funcional de extremo a extremo en local, con 85 pruebas de integración en `../ConsultorioDental.Api.Tests`.
 
 ## Tecnologías
 
