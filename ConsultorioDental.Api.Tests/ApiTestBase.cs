@@ -139,7 +139,22 @@ public class ApiTestBase
         // OdontogramaCara tampoco (clave compuesta OdontogramaId,
         // Cara, sin identity).
         foreach (var tabla in new[] { "Bitacora", "Pagos", "CitaTratamientos", "Odontograma", "Citas", "Pacientes", "Usuarios", "Dentistas", "Tratamientos" })
-            await db.Database.ExecuteSqlRawAsync($"DBCC CHECKIDENT ('{tabla}', RESEED, 0)");
+        {
+            // En una base recien creada (CI) la tabla nunca tuvo filas y
+            // SQL Server usa el valor de RESEED tal cual: con 0 el primer
+            // Id seria 0 y la siembra (DentistaId 1 y 2) rompe la FK.
+            // Si last_value es NULL nunca se inserto: reseed a 1.
+            // Si ya hubo filas, reseed a 0 y el siguiente Id es 1.
+            await db.Database.ExecuteSqlRawAsync($"""
+                DECLARE @ultimo sql_variant = (
+                    SELECT last_value FROM sys.identity_columns
+                    WHERE object_id = OBJECT_ID('dbo.{tabla}'));
+                IF @ultimo IS NULL
+                    DBCC CHECKIDENT ('{tabla}', RESEED, 1);
+                ELSE
+                    DBCC CHECKIDENT ('{tabla}', RESEED, 0);
+                """);
+        }
 
         // El seeder crea el admin inicial (admin / Admin123!).
         await DbSeeder.CrearAdminInicialAsync(alcance.ServiceProvider);
