@@ -142,7 +142,13 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Staging"))
 }
 
 
-app.UseHttpsRedirection();
+// En contenedor detras de Cloudflare Tunnel la API escucha HTTP en la
+// red local y el tunel aporta HTTPS publico; la redireccion se apaga
+// con HttpsRedirection__Enabled=false. En local sigue activa.
+if (builder.Configuration.GetValue("HttpsRedirection:Enabled", true))
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();

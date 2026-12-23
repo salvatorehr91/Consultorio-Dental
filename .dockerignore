@@ -1,0 +1,9 @@
+.git
+.github
+Maui-ClinicaDental
+ConsultorioDental.Api.Tests
+DB
+**/bin
+**/obj
+**/.vs
+*.user
