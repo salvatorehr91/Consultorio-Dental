@@ -185,7 +185,13 @@ public class ApiTestBase
         await db.SaveChangesAsync();
 
         // Las 3 citas de hoy (ids 1, 2 y 3, en ese orden).
-        var hoy = DateTime.Today;
+        // "Hoy" en hora de Mexico, igual que HoyEnMexico() del API.
+        // DateTime.Today usa la zona de la maquina: en CI (UTC) de noche
+        // ya es el dia siguiente y las citas sembradas no cuentan como
+        // de hoy.
+        var zonaMexico = TimeZoneInfo.FindSystemTimeZoneById(
+            OperatingSystem.IsWindows() ? "Central Standard Time" : "America/Mexico_City");
+        var hoy = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zonaMexico).Date;
         db.Citas.AddRange(
             new Cita { PacienteId = 1, DentistaId = 1, FechaHora = hoy.AddHours(9), DuracionMinutos = 45, Estado = "Confirmada", Motivo = "Limpieza dental" },
             new Cita { PacienteId = 2, DentistaId = 2, FechaHora = hoy.AddHours(10), DuracionMinutos = 60, Estado = "Programada", Motivo = "Ortodoncia — revisión" },

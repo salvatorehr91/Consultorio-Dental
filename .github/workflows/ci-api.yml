@@ -47,6 +47,10 @@ jobs:
 
       - name: Pruebas (85) contra SQL Server efimero
         env:
+          # El runner corre en UTC y las pruebas siembran "hoy" con la
+          # fecha local; sin esto, de noche en Mexico el dia UTC ya
+          # cambio y las citas de hoy salen en 0.
+          TZ: America/Mexico_City
           ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=ConsultorioDental;User Id=sa;Password=Pruebas-CI-2026!;TrustServerCertificate=True"
           Jwt__Key: "clave-solo-para-pruebas-ci-0123456789"
         run: dotnet test ConsultorioDental.Api.Tests/ConsultorioDental.Api.Tests.csproj -c Release
